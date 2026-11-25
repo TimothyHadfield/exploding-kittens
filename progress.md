@@ -134,6 +134,7 @@ Online: sounds come from the snapshot log diff, so every player hears every move
 - Daily = you + 3 Medium on the Original deck; level ratings Easy 1200 / Medium 1440 / Hard 1560 from the ladder; achievements and their names, cat faces, moment look and Undo icon placement are Claude's plainest picks (2026-10-27), Tim's to change.
 - Streaking pack rulings (Claude's, 2026-10-28, Tim's to change): blind players can't Nope and play only one random card at a time (no combos); an Imploding Kitten's face-down draw doesn't lift the Curse; three-of-a-kind can't name an Exploding Kitten; Catomic Bomb ends one turn; Garbage Collection doesn't end the turn. Looks: Marked cards get a yellow border, a "blind" yellow tag by the seat name, original icons for the 9 new cards. House rules beyond attack stacking: none added (no reliable common one found).
 - Huge hands scroll sideways rather than squeeze cards below 18 px (16 px laptop); 6+ seats on a phone (9+ players at 1280 on laptop) shrink instead of scrolling (2026-10-20, Claude's call; plainest option).
+- 2026-11-25 lessons pass (5d39464): game over holds the table 4.5 s (fast 2.3, slow 6) with the winner's plate/your hand glowing gold before the result sheet; sheet shows "X held:" chips; online publicView reveals only the winner's hand, only at 'over'; random first player (cfg.first, default seat 0). Gold glow + "X held:" wording are Claude's picks, Tim's to change. Measured WebKit 393x659 + 1280x720: hold 4513-4555 ms, no scroll, 0 errors.
 
 ## NOT verified
 - On a real iPhone (only WebKit headless at 393 px).

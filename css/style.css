@@ -198,6 +198,13 @@ main { min-height: 0; min-width: 0; position: relative; }
 @media (hover: hover) { .hand:not(.notmine) .card:not(.sel):hover { --up: 7px; } }
 .hand .card.mk::before { content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px solid #ffd34d; z-index: 1; pointer-events: none; } /* Streaking pack: Marked, face out for all */
 .opp .nm .blindtag { font-weight: 700; font-size: 11px; color: #ffd34d; } /* Streaking pack: Cursed */
+/* the game's winner glows for a moment before the result sheet */
+.opp.champ .nm { border-color: #ffd34d; color: #ffe08a; box-shadow: 0 0 0 2px rgba(255,211,77,.65), 0 0 14px rgba(255,211,77,.55); animation: champPulse 1.2s ease-in-out infinite; }
+.hand.champ { border-radius: 16px; background: radial-gradient(closest-side at 50% 70%, rgba(255, 211, 77, .28), transparent 80%); box-shadow: inset 0 0 0 2px rgba(255,211,77,.6), inset 0 0 18px rgba(255,211,77,.3); animation: champPulse 1.2s ease-in-out infinite; }
+@keyframes champPulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .opp.champ .nm, .hand.champ { animation: none; } }
+.peek.endpeek { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
+.peek.endpeek span { font-size: 11px; padding: 1px 4px; border-radius: 3px; color: #17130f; font-weight: 700; }
 .hand .card.hint::after { content: ""; position: absolute; inset: -3px; border-radius: 12px; border: 2px dashed var(--warm); }
 .hand.notmine .card { filter: saturate(.75); }
 .hand .outme { width: 66px; padding-top: 10px; transform: rotate(-6deg); }

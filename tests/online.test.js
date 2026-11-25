@@ -39,7 +39,8 @@ test('state survives JSON and publicView hides every secret', () => {
       const pub = game.publicView(s);
       const js = JSON.stringify(pub);
       assert.ok(!('rng' in pub) && !('seed' in pub), 'rng would let a player predict shuffles');
-      for (const h of pub.hands) for (const c of h) assert.equal(c.t, '?');
+      // once the game is over the winner's hand is public; everything else stays hidden
+      pub.hands.forEach((h, j) => { if (s.phase === 'over' && j === s.winner) assert.deepEqual(h, s.hands[j]); else for (const c of h) assert.equal(c.t, '?'); });
       for (const c of pub.deck) assert.ok(c.t === '?' || (c.t === 'IK' && c.up));
       assert.ok(!js.includes('"vis"'), 'private log events must not be public');
       for (let j = 0; j < s.hands.length; j++) {
@@ -87,7 +88,7 @@ test('Streaking pack online: only Marked cards show, a blind player sees only ba
         assert.ok(!('trashBin' in pub), 'Garbage Collection cards stay secret');
         for (let j = 0; j < s.hands.length; j++) {
           for (const c of pub.hands[j]) {
-            if (c.t === '?') continue;
+            if (c.t === '?' || (s.phase === 'over' && j === s.winner)) continue; // the winner's hand is public at the end
             assert.equal(c.mk, true); marked++;
             assert.ok(s.hands[j].some((x) => x.id === c.id && x.mk));
           }

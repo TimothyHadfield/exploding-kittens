@@ -12,7 +12,8 @@ export const game = {
   minSeats: 2,
   maxSeats: 10,
   setup(n, options = {}, rng = Math.random) {
-    return newGame({ ...options, players: n }, Math.floor(rng() * 2 ** 31));
+    const seed = Math.floor(rng() * 2 ** 31);
+    return newGame({ ...options, players: n, first: Math.floor(rng() * n) % n }, seed); // random first player
   },
   toAct: (s) => waitingOn(s),
   apply(s, seat, action) {
@@ -23,7 +24,8 @@ export const game = {
     return {
       v: s.v, cfg: s.cfg,
       // Streaking pack: a Marked card is face out for everyone
-      hands: s.hands.map((h) => h.map((c) => (c.mk ? { id: c.id, t: c.t, mk: true } : HIDDEN()))),
+      // once the game is over, the winner's hand is shown to everyone
+      hands: s.hands.map((h, i) => (s.phase === 'over' && i === s.winner ? h : h.map((c) => (c.mk ? { id: c.id, t: c.t, mk: true } : HIDDEN())))),
       out: s.out.map((h) => h.map(HIDDEN)),
       // only the face-up Imploding Kitten is visible in the pile
       deck: s.deck.map((c) => (c.t === 'IK' && c.up ? { id: 0, t: 'IK', up: true } : HIDDEN())),

@@ -378,7 +378,7 @@ function startGame(kind) {
     seed = EKC.SEED;
   } else {
     if (!su.seats.some((x) => x.type !== 'bot')) su.seats[0] = { type: 'me', name: su.seats[0].name || 'You' };
-    cfg = { edition: su.edition, players: su.players, fast: S.settings.fast, stack: S.settings.stack, five: S.settings.five, twoBoth: S.settings.twoBoth, streak: !!S.settings.streak };
+    cfg = { edition: su.edition, players: su.players, fast: S.settings.fast, stack: S.settings.stack, five: S.settings.five, twoBoth: S.settings.twoBoth, streak: !!S.settings.streak, first: Math.floor(Math.random() * su.players) };
     seats = su.seats.map((x) => ({ ...x }));
   }
   let ng;
@@ -435,6 +435,15 @@ function recordGame() {
 
 const DELAY = { fast: 280, normal: 700, slow: 1200 };
 let timer = null;
+// The ending is a moment: the last move stays on the table (winner glowing)
+// a few seconds before the result sheet (Catan lesson, 2026-11-25).
+const FINALE = { fast: 2300, normal: 4500, slow: 6000 };
+let finaleUntil = 0, finaleTimer = null, phaseSeen = null;
+const inFinale = () => !!S.game && S.game.phase === 'over' && Date.now() < finaleUntil;
+function winTitle(g, me) {
+  const won = S.net ? g.winner === me : isHuman(g.winner);
+  return won ? (!S.net && humans().length > 1 ? esc(name(g.winner)) + ' wins!' : 'You win! 🏆') : esc(name(g.winner)) + ' wins';
+}
 function step() {
   clearTimeout(timer);
   const g = S.game;
@@ -659,6 +668,13 @@ function renderPlay() {
   if (!S.net && (!S.game || S.screen === 'setup')) { renderSetup(); return; }
   const g = S.game;
   const me = S.viewer;
+  if (g.phase === 'over' && phaseSeen && phaseSeen !== 'over') {
+    const ms = FINALE[S.settings.speed] || 4500;
+    finaleUntil = Date.now() + ms; clearTimeout(finaleTimer);
+    finaleTimer = setTimeout(() => { finaleUntil = 0; renderIfPlay(); }, ms + 20);
+  } else if (g.phase !== 'over') finaleUntil = 0;
+  phaseSeen = g.phase;
+  const champ = (s) => g.phase === 'over' && g.winner === s;
   const study = S.settings.study && !S.net; // never online: it would show other hands
   const v = timed('r.view', () => view(g, study ? -1 : me));
   if (study) { v.me = me; v.hand = v.hands[me]; v.log = view(g, me).log; v.pending = view(g, me).pending; }
@@ -732,7 +748,7 @@ function renderPlay() {
     const n = oppSeats.length, t = n > 1 ? Math.abs((i / (n - 1)) * 2 - 1) : 0;
     const k = Math.min(crowd ? 4 : 7, v.handCounts[s]);
     const backs = Array.from({ length: k }, (_, b) => `<i style="--i:${b};--r:${k > 1 ? ((b / (k - 1)) * 2 - 1) * 14 : 0}deg"></i>`).join('');
-    return `<div class="opp ${g.cur === s && g.phase !== 'over' ? 'turn' : ''} ${g.alive[s] ? '' : 'out'}" data-seat="${s}" style="--arc:${Math.round(t * t * 30)}px">${turnBadge}
+    return `<div class="opp ${g.cur === s && g.phase !== 'over' ? 'turn' : ''}${champ(s) ? ' champ' : ''} ${g.alive[s] ? '' : 'out'}" data-seat="${s}" style="--arc:${Math.round(t * t * 30)}px">${turnBadge}
       <div class="nm">${face}${esc(name(s))}${lvl ? ` <span class="lvl">${lvl}</span>` : ''}${away}${blindTag}</div>
       <div class="meta">${g.alive[s] ? `<span class="mini" style="--n:${k}">${backs}</span><span class="cnt">${v.handCounts[s]}</span>${v.defusesUsed[s] ? `<span class="du" title="Defuses used">D−${v.defusesUsed[s]}</span>` : ''}` : `<span class="outcard">${cardSVG('EK')}</span><span class="cnt">out</span>`}</div>
       ${peek}<div class="think"><i></i><i></i><i></i></div></div>`;
@@ -743,7 +759,7 @@ function renderPlay() {
   const myTurn = g.phase === 'turn' && g.cur === me;
   const iAmBlind = !!(v.blind && v.blind[me]); // Curse of the Cat Butt: your hand is face down
   let status;
-  if (g.phase === 'over') status = lastLines[lastLines.length - 1];
+  if (g.phase === 'over') status = lastLines[lastLines.length - 1]; // already "🏆 X wins!"
   else if (myTurn && iAmBlind) status = `<b class="you">Your turn</b>${g.turns > 1 ? ` · ${g.turns} turns to take` : ''} — you're blind: play a random card, or draw. <span class="muted">${lastLines[lastLines.length - 1] || ''}</span>`;
   else if (myTurn) status = `<b class="you">Your turn</b>${g.turns > 1 ? ` · ${g.turns} turns to take` : ''} — play cards, then draw. <span class="muted">${lastLines[lastLines.length - 1] || ''}</span>`;
   else status = lastLines[lastLines.length - 1] || '';
@@ -803,7 +819,7 @@ function renderPlay() {
         <button class="btn small ghost" data-newgame>${g.phase === 'over' ? 'New' : 'Menu'}</button>`);
   patch('p-hint', S.hint ? esc(S.hint.text) : '');
   const handEl = $('#hand');
-  handEl.className = 'hand' + (myTurn ? '' : ' notmine') + (fan.scrolls ? ' scrolls' : '');
+  handEl.className = 'hand' + (myTurn ? '' : ' notmine') + (fan.scrolls ? ' scrolls' : '') + (champ(me) ? ' champ' : '');
   root.querySelector('.game').classList.toggle('myturn', myTurn);
   root.querySelector('.game').classList.toggle('opps-wide', !!S.oppsWide);
   handEl.style.setProperty('--hand-h', fan.H + 'px');
@@ -903,7 +919,11 @@ function renderPromptInner(v, b, rows, lines) {
     return;
   }
   if (g.phase === 'over') {
+    if (inFinale()) { closeSheet(); return; } // the table first, then the results
     const won = S.net ? g.winner === me : isHuman(g.winner);
+    // the winner's hand, face up now that the game is over (online: from the public view)
+    const wh = g.winner !== me && g.hands[g.winner] ? g.hands[g.winner].filter((c) => CARD[c.t]) : [];
+    const whHtml = wh.length ? `<p>${esc(name(g.winner))} held: <span class="peek endpeek">${wh.map((c) => `<span style="background:${CARD[c.t].color}">${CARD[c.t].short}</span>`).join('')}</span></p>` : '';
     // pass-the-phone: each person gets their own score, not one pooled total
     const people = !S.net && humans().length > 1 ? humans() : null;
     const reviewOf = (rv, who) => {
@@ -919,8 +939,8 @@ function renderPromptInner(v, b, rows, lines) {
       : lr && lr.mode === 'help' ? '<p>Not rated: Hint, Undo or Study mode was used.</p>'
       : lr && lr.elo ? `<p>Rating ${lr.elo.after} (${lr.elo.change >= 0 ? '+' : ''}${lr.elo.change}) vs ${esc(lr.level)}.</p>` : '';
     const btns = S.net ? '<button class="btn primary" data-leave>Leave room</button>' : `<button class="btn" data-replay>Replay</button><button class="btn" data-setup>Change setup</button><button class="btn primary" data-again>${S.mode === 'daily' ? 'New game' : 'Play again'}</button>`;
-    sheet(`<h3>${won ? (!S.net && humans().length > 1 ? esc(name(g.winner)) + ' wins!' : 'You win! 🏆') : esc(name(g.winner)) + ' wins'}</h3>
-      ${rated}${reviewHtml}
+    sheet(`<h3>${winTitle(g, me)}</h3>
+      ${whHtml}${rated}${reviewHtml}
       <div class="btns">${btns}</div>`);
     return;
   }

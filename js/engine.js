@@ -35,7 +35,8 @@ export function newGame(cfgIn = {}, seed = (Math.random() * 2 ** 31) | 0) {
   const st = {
     v: 1, cfg, rng: seed | 0, seed: seed | 0, nextId: 1,
     deck: [], hands: [], out: [], alive: [], discard: [], gone: [], removed: [],
-    cur: 0, dir: 1, turns: 1, attacked: false, phase: 'turn', pending: null,
+    // cfg.first: who takes the first turn (default seat 0)
+    cur: (((cfg.first | 0) % P) + P) % P, dir: 1, turns: 1, attacked: false, phase: 'turn', pending: null,
     log: [], turnNo: 1, winner: -1, defusesUsed: Array(P).fill(0),
     blind: Array(P).fill(false), // Curse of the Cat Butt: plays blind until a safe draw
   };

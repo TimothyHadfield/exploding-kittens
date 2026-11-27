@@ -24,8 +24,8 @@ export function fanWidth({ n, cw, ch, width, maxRot, minStep }) {
 }
 
 // More opponents than fit at their normal size (about 80 px each on a phone,
-// 100 px each in a laptop's play column).
-export const crowded = (nOpps, width, laptop) => nOpps > Math.max(1, Math.floor((width - 20) / (laptop ? 100 : 80)));
+// 120 px each in a laptop's play column: a 12-letter name plate needs that).
+export const crowded = (nOpps, width, laptop) => nOpps > Math.max(1, Math.floor((width - 20) / (laptop ? 120 : 80)));
 
 // Hand card width (px) for a screen; must match --cw in style.css. Big enough
 // that a card's name prints at 10 px or more on every phone.

@@ -38,6 +38,7 @@ test('6+ players on a phone: seats shrink instead of running off screen', () => 
   // laptop: the width is the play column (about 760px at 1280); 9 big seats don't fit
   assert.equal(crowded(4, 760, true), false, 'laptop has room for a normal table');
   assert.equal(crowded(9, 760, true), true, 'Party 10 on a laptop: seats were cut off at both ends');
+  assert.equal(crowded(9, 920, true), true, 'Party 10 at 1440: long names ran 9 seats off both ends (fit pass)');
   // every crowded seat gets at least 30px at the narrowest phone
   assert.ok((320 - 12 - 8 * 3) / 9 >= 30);
 });

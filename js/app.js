@@ -13,7 +13,7 @@ import { cuesFor, runCues, tableCues, defineSounds, tensionOn, DANGER } from './
 import { renderLearn, learnClick, learnInput } from './learn.js';
 import { game as NETGAME, mergeView } from './netgame.js';
 import { createOnline } from './online.js?v=a3d0418b';
-import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=12';
+import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=16';
 import * as EKP from './ekprofile.js?v=10';
 import * as EKC from './ekcoach.js?v=13';
 import { faceSVG, momentSVG } from './faces.js?v=10';
@@ -735,7 +735,11 @@ function renderPlay() {
   // keep the full width and the hand sizes to what is left under them)
   const sideways = !LAPTOP.matches && innerHeight <= 500 && innerWidth > innerHeight;
   S.oppsWide = sideways && crowded(oppSeats.length, innerWidth / 2.1, false);
-  const crowd = crowded(oppSeats.length, LAPTOP.matches ? (oppsEl && oppsEl.clientWidth) || innerWidth - 520 : sideways && !S.oppsWide ? innerWidth / 2.1 : innerWidth, LAPTOP.matches);
+  const oppsW = LAPTOP.matches ? (oppsEl && oppsEl.clientWidth) || innerWidth - 520 : sideways && !S.oppsWide ? innerWidth / 2.1 : innerWidth;
+  const crowd = crowded(oppSeats.length, oppsW, LAPTOP.matches);
+  // fit pass 2026-11-27: one row would cut the names to a letter or two, so the
+  // seats sit in two rows (upright phone, laptop) and each name has room
+  const per = crowd && !sideways && oppsW / oppSeats.length < (LAPTOP.matches ? 120 : 76) ? Math.ceil(oppSeats.length / 2) : 0;
   const opps = oppSeats.map((s, i) => {
     const turnBadge = g.cur === s && g.turns > 1 ? `<span class="badge">${g.turns}×</span>` : '';
     const lvl = S.seats[s].type === 'bot' ? S.seats[s].level[0].toUpperCase() : '';
@@ -745,7 +749,8 @@ function renderPlay() {
     const peek = study && v.hands ? `<div class="peek">${v.hands[s].map((c) => `<span style="background:${CARD[c.t].color}">${CARD[c.t].short}</span>`).join('')}</div>`
       : marked ? `<div class="peek" title="Marked cards">${marked.map((c) => `<span style="background:${CARD[c.t].color}">${CARD[c.t].short}</span>`).join('')}</div>` : '';
     const blindTag = v.blind && v.blind[s] ? ' <span class="blindtag">blind</span>' : '';
-    const n = oppSeats.length, t = n > 1 ? Math.abs((i / (n - 1)) * 2 - 1) : 0;
+    const row = per && i >= per ? 1 : 0, j = i - row * per, n = per ? (row ? oppSeats.length - per : per) : oppSeats.length;
+    const t = n > 1 ? Math.abs(((per ? j : i) / (n - 1)) * 2 - 1) : 0;
     const k = Math.min(crowd ? 4 : 7, v.handCounts[s]);
     const backs = Array.from({ length: k }, (_, b) => `<i style="--i:${b};--r:${k > 1 ? ((b / (k - 1)) * 2 - 1) * 14 : 0}deg"></i>`).join('');
     return `<div class="opp ${g.cur === s && g.phase !== 'over' ? 'turn' : ''}${champ(s) ? ' champ' : ''} ${g.alive[s] ? '' : 'out'}" data-seat="${s}" style="--arc:${Math.round(t * t * 30)}px">${turnBadge}
@@ -812,6 +817,8 @@ function renderPlay() {
   }
   const patch = (id, html) => timed('p.' + id, () => { const el = document.getElementById(id); if (el && el._html !== html) { el.innerHTML = html; el._html = html; return true; } return false; });
   $('#p-opps').classList.toggle('crowd', crowd);
+  $('#p-opps').classList.toggle('rows2', !!per);
+  if (per) $('#p-opps').style.setProperty('--per', per); else $('#p-opps').style.removeProperty('--per');
   patch('p-opps', opps);
   patch('p-felt', deck + dial + discard);
   patch('p-status', `<div class="grow">${status}</div>

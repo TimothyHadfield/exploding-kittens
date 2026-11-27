@@ -55,3 +55,10 @@
 - **Open:** Tim's calls on the streak rulings and looks (see Decisions); Table tab without streak; real iPhone.
 
 ## 2026-10-28 — kit sweep (builder b1): `_coach` 1.2.0 offer `place:'auto'` avoiding Deal, overrides dropped, `_pwa` 1.4.0 build 14; offer 0 px overlap at 3 sizes, settings 320 ok, npm 91/91, pwa-check 18/18; live 971dca8.
+
+## 2026-11-27 — fit pass (builder)
+- **Asked:** Tim: "make sure that the user can actually see the full screen and everything" across every game (spacing/sizing only).
+- **Found (new `tests/fit-ui.mjs`, Party 10 with 12-letter names, 14-card hand, See the Future + Favor sheets, 5 sizes):** crowded seats showed 0 letters of each name on phones and 4 on 1280/sideways; 1440 Party 10 ran seats off screen; Cards/Menu 34 px; sideways counts 11.5 px. Held-card names and sheets were already fine (≥ 10.5 px).
+- **Built:** two-row seats when crowded (phone face beside backs; ≤360 px face + count only), laptop crowd threshold 120 px, 36 px small buttons, 12 px sideways counts; build 16.
+- **Verified:** fit-ui failed 18 checks on the old code, 155/155 after; npm test 91/91 (edge test line failed on the old guards); improve-ui ALL PASS; pwa-check 18/18. Live d4d73dc.
+- **Open:** real iPhone; the two-row/face-move looks are Tim's to change.

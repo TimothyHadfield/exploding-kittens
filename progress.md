@@ -2,7 +2,7 @@
 
 ## START HERE
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
-Last updated: 2026-10-28 (wave 3: Rules sheet Videos tab, phone-sideways layout fix, optional Streaking pack with all three computer levels, odds and online; live at 923d3f2).
+Last updated: 2026-11-27 (fit pass: crowded seats in two rows so names show; live d4d73dc).
 
 ## Goal right now
 Tim (via the manager): "Also add ... Exploading kittens to the list" — a study site with the deck exactly right, variants, play vs computers / online, exact kitten odds, card tracker, hint, study mode, real-table companion, own data ideas. First version and the QA fix round are done and live; next is whatever Tim says after he tries it.
@@ -25,6 +25,7 @@ Tim (via the manager): "Also add ... Exploading kittens to the list" — a study
 | Improvement pass (2026-10-27) | Done: Hard hides a defused kitten with a mixed habit (`HARD_HIDE`, was always on top); My stats / achievements / Daily (`_profile` kit + `js/ekprofile.js`); guided first game + rules sheet (`_coach` kit + `js/ekcoach.js`, rules tabs wrap via game CSS); Undo vs computers (not in Daily); end-of-game Replay (`js/replay.js`, rebuilt from seed + moves); computer cat faces with moods (`js/faces.js`); big boom / defuse moment overlay; home-screen app (`_pwa` 1.2.0, `tests/pwa-check.json`, 18/18); fx.js re-copied. UI walk `tests/improve-ui.mjs` at 393, 320, 659×393, 1280 |
 | Wave 3 (2026-10-28) | Done, live 923d3f2: Rules sheet **Videos** tab (5 checked YouTube links); phone sideways (659×393) seats sit over the piles and the hand fills the right column (no empty strip); **Streaking pack** (Rules switch, off by default, not with Party Pack): 15 cards = Streaking Kitten, Super Skip, See the Future 5x, Alter the Future 5x, Swap Top and Bottom, Garbage Collection, Catomic Bomb, Mark, Curse of the Cat Butt; ek = players − 1 (− Imploding). Engine + `tests/streak.test.js` (17, incl. 80-game conservation fuzz and dial calibration < 0.03), odds brute-force tests (+4), AI tests (+4), online masking test. Streak ladder 1000 games: Hard–Easy 98.2/1.8, Hard–Medium 76/24, Medium–Easy 85.5/14.5, 4-player H 42.2 / M 26.9 / E 4.1. Base ladder unchanged (2000 games). npm test 91/91 |
 | Kit sweep (2026-10-28) | Done, live 971dca8: `_coach` 1.2.0 (offer `place:'auto'`, avoids `.dealbar`; the `--coach-offer-bottom` + rules-link overrides are gone) and `_pwa` 1.4.0, build 14 (style/coach/app/pwa `?v=14`). Offer overlaps tab bar/Deal 0 px at 393×659, 320×568, 659×393; Settings 320 px no sideways scroll; npm test 91/91, pwa-check 18/18, improve-ui ALL PASS |
+| Fit pass 2026-11-27 | Done, live d4d73dc: crowded table (Party 10, 12-letter names) seats wrap into two rows on an upright phone and laptop (`rows2`, `--per` set in renderPlay); phone two-row seats move the cat face beside the card backs; at ≤360 px they drop the fanned backs (face + count) so the dial keeps height. Seat names shown 0 → 8 letters (393), 0 → 7 (320), 4 → 7 (659×393), 4 → whole (1280); laptop crowded threshold 100 → 120 px/seat (1440 Party 10 ran seats off both ends). Cards/Menu buttons 34 → 36 px; sideways pile counts + dial caption 11.5/11 → 12 px. Held-card names and See the Future / Favor sheets already ≥ 10.5 px. `tests/fit-ui.mjs` (normal + crowded + both sheets at 393, 320, 659×393, 1280, 1440; 155 checks) |
 | Edge pass (2026-10-20) | Done: ~60 weird scenarios, 23 engine probes + 300 bot games all pass, 52 browser checks; 14 real failures fixed (table below) |
 
 ## Edge pass scenarios (2026-10-20)
@@ -117,7 +118,8 @@ Online: sounds come from the snapshot log diff, so every player hears every move
 - Replay heading carries `data-key="replay"` so stepping isn't treated as a new sheet by the 320 ms tap guard.
 - Hand cards are fanned: a headless click on a card's centre lands on the next card. Tests dispatch the click event instead.
 - **Never name an engine event field `n`**: `push()` sets `ev.n` = log index. A Garbage event with `n` once made `beliefFromLog` run `scrambleTop(103)` and run out of memory (2026-10-28). Streak events use `size` / `kittens`.
-- Cache stamps are now `?v=13` for style.css, app.js, pwa `data-version`, and ai/art/sfx/ekcoach imports (guards.js still v12). Bump together.
+- Fit pass (2026-11-27): style.css, app.js, pwa `data-version` and the guards.js import are `?v=16`. Layout check: serve the folder with a node static server, `node tests/fit-ui.mjs http://127.0.0.1:<port>/` (WebKit phones + Chromium laptop). Two-row seats: `per` in renderPlay (crowded and under 76 px/seat phone, 120 laptop; not sideways).
+- Cache stamps were `?v=13` for style.css, app.js, pwa `data-version`, and ai/art/sfx/ekcoach imports (guards.js still v12). Bump together.
 - Streaking pack odds: each belief world carries `e` (kittens in the pile) and `h` (bitmask of seats secretly holding a kitten); the Streaking Kitten location is tracked approximately, so the dial shows "≈" counts in streak games. Table tab does not support the pack.
 - Blind (Cursed) hand: `ownHand` returns `BACK` ids `-1-i` except Marked cards; netgame `privateView` masks a blind hand the same way.
 
@@ -136,7 +138,10 @@ Online: sounds come from the snapshot log diff, so every player hears every move
 - Huge hands scroll sideways rather than squeeze cards below 18 px (16 px laptop); 6+ seats on a phone (9+ players at 1280 on laptop) shrink instead of scrolling (2026-10-20, Claude's call; plainest option).
 - 2026-11-25 lessons pass (5d39464): game over holds the table 4.5 s (fast 2.3, slow 6) with the winner's plate/your hand glowing gold before the result sheet; sheet shows "X held:" chips; online publicView reveals only the winner's hand, only at 'over'; random first player (cfg.first, default seat 0). Gold glow + "X held:" wording are Claude's picks, Tim's to change. Measured WebKit 393x659 + 1280x720: hold 4513-4555 ms, no scroll, 0 errors.
 
+- 2026-11-27 fit pass (Claude's picks, Tim's to change): crowded seats wrap into two rows rather than shrink to unreadable plates; on phones the cat face sits beside the card backs in that mode; at ≤360 px wide the fanned backs hide (count stays) so the odds dial isn't squeezed (320 crowded dial % is 16 px, was 22 px with a one-row table whose names were invisible).
+
 ## NOT verified
+- Fit pass: seen only in headless WebKit (393, 320, 659×393) and Chromium (1280, 1440); not on a real iPhone.
 - On a real iPhone (only WebKit headless at 393 px).
 - Real-table look: outside reviewer ran 2026-10-20 (from memory of the real game, no photos). Fixed: Exploding Kitten card is black with a burst, card name on top, empty pile shows a worn patch (no dashed box), phone seats arc. Left for Tim: status band across the table, number boxes under the dial, sideways hand on the right, "M"/"H" level letters on plates, short card names, app-style buttons.
 - Edge pass: a card stolen while selected in an **online** game only simulated locally; the sheet tap guard and double-tap guard checked with headless taps, not a real finger.

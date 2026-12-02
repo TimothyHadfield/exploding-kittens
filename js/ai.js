@@ -10,6 +10,9 @@ import { CARD, isCat } from './cards.js';
 
 export const LEVELS = ['easy', 'medium', 'hard'];
 
+// Hard's knobs, tuned by tests/arena.mjs against the frozen 2026-12-01 Hard.
+export const TUNE = { tDef: 0.35, tNoDef: 0.25, look: 0.6, drainHand: 5 };
+
 const VALUE = { DEF: 100, NOPE: 45, ATK: 40, TATK: 42, SKIP: 35, REV: 30, ALTER: 28, STF: 25, BOTTOM: 22, SHUF: 20, FAV: 15, FERAL: 12,
   // Streaking pack
   STREAK: 60, SSKIP: 45, CATOMIC: 38, ALTER5: 30, STF5: 27, SWAP: 22, CURSE: 18, GARB: 16, MARK: 10 };
@@ -107,7 +110,7 @@ function decideTurn(v, level, r, opts = {}) {
 
   // Danger: chance this draw ends the game for me (or costs my Defuse).
   // Hard's numbers tuned by self-play 2026-10-27 (were 0.5 / 0.12)
-  const threshold = hasDef ? (level === 'hard' ? 0.35 : 0.4) : (level === 'hard' ? 0.25 : 0.25);
+  const threshold = hasDef ? (level === 'hard' ? TUNE.tDef : 0.4) : (level === 'hard' ? TUNE.tNoDef : 0.25);
   const topKnown = A.top[0];
   const danger = topKnown === 'E' ? (A.keeps ? 0 : hasDef ? 0.9 : 1) : topKnown === 'U' ? 1 : topKnown === 'S' ? 0 : A.pDeath;
   // Curse of the Cat Butt: I can't see my cards. Turn one over at random (it
@@ -135,7 +138,7 @@ function decideTurn(v, level, r, opts = {}) {
   };
 
   // 1) look before leaping
-  if (danger > threshold * 0.6 && topKnown == null && v.deckCount > 1) {
+  if (danger > threshold * (level === 'hard' ? TUNE.look : 0.6) && topKnown == null && v.deckCount > 1) {
     if (has('STF').length) return play(has('STF')[0]);
     if (has('STF5').length) return play(has('STF5')[0]);
     if (has('ALTER').length) return play(has('ALTER')[0]);
@@ -164,7 +167,7 @@ function decideTurn(v, level, r, opts = {}) {
   // 4) hard: spend spare cat pairs to drain the richest hand
   if (level === 'hard' && others.length) {
     const pair = findCombo(A.hand, 2, true);
-    if (pair && A.hand.length > 5) return { type: 'play', seat: me, cards: pair, target: richest() };
+    if (pair && A.hand.length > TUNE.drainHand) return { type: 'play', seat: me, cards: pair, target: richest() };
   }
   // 5) Streaking pack, on a calm turn: blind the next player, Mark the richest
   if (others.length) {

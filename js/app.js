@@ -440,6 +440,7 @@ let timer = null;
 const FINALE = { fast: 2300, normal: 4500, slow: 6000 };
 let finaleUntil = 0, finaleTimer = null, phaseSeen = null;
 const inFinale = () => !!S.game && S.game.phase === 'over' && Date.now() < finaleUntil;
+const endKey = (g) => g.winner + ':' + (g.log ? g.log.length : 0); // which finished game "See the board" was for
 function winTitle(g, me) {
   const won = S.net ? g.winner === me : isHuman(g.winner);
   return won ? (!S.net && humans().length > 1 ? esc(name(g.winner)) + ' wins!' : 'You win! 🏆') : esc(name(g.winner)) + ' wins';
@@ -821,7 +822,9 @@ function renderPlay() {
   if (per) $('#p-opps').style.setProperty('--per', per); else $('#p-opps').style.removeProperty('--per');
   patch('p-opps', opps);
   patch('p-felt', deck + dial + discard);
-  patch('p-status', `<div class="grow">${status}</div>
+  const endView = g.phase === 'over' && S.endView && S.endView === endKey(g);
+  patch('p-status', endView ? `<div class="grow endbar"><span>Game over · ${winTitle(g, me)}</span><button class="btn small primary" data-showresult>Show result</button></div>
+        <button class="btn small ghost phone-only" data-sheet="info" aria-label="Cards and log">Cards</button>` : `<div class="grow">${status}</div>
         <button class="btn small ghost phone-only" data-sheet="info" aria-label="Cards and log">Cards</button>
         <button class="btn small ghost" data-newgame>${g.phase === 'over' ? 'New' : 'Menu'}</button>`);
   patch('p-hint', S.hint ? esc(S.hint.text) : '');
@@ -927,6 +930,7 @@ function renderPromptInner(v, b, rows, lines) {
   }
   if (g.phase === 'over') {
     if (inFinale()) { closeSheet(); return; } // the table first, then the results
+    if (S.endView && S.endView === endKey(g)) { closeSheet(); return; } // "See the board": the table, no sheet
     const won = S.net ? g.winner === me : isHuman(g.winner);
     // the winner's hand, face up now that the game is over (online: from the public view)
     const wh = g.winner !== me && g.hands[g.winner] ? g.hands[g.winner].filter((c) => CARD[c.t]) : [];
@@ -948,7 +952,8 @@ function renderPromptInner(v, b, rows, lines) {
     const btns = S.net ? '<button class="btn primary" data-leave>Leave room</button>' : `<button class="btn" data-replay>Replay</button><button class="btn" data-setup>Change setup</button><button class="btn primary" data-again>${S.mode === 'daily' ? 'New game' : 'Play again'}</button>`;
     sheet(`<h3>${winTitle(g, me)}</h3>
       ${whHtml}${rated}${reviewHtml}
-      <div class="btns">${btns}</div>`);
+      <div class="btns">${btns}</div>
+      <div class="btns"><button class="btn" data-seeboard>See the board</button></div>`);
     return;
   }
   if (S.sheet === 'info') {
@@ -1174,6 +1179,10 @@ function onClick(e) {
   if ('reveal' in d) { S.shown = S.viewer; render(); return; }
   if ('newgame' in d || 'setup' in d) { openMenu(); return; }
   if ('again' in d) { closeSheet(); startGame(); return; }
+  // Tim, 2026-12-09: "Once a game finishes, the user wants to be able to see how everything went ... or just have a
+  // picture of the board". "See the board" puts the result aside; the Game over bar's "Show result" brings it back.
+  if ('seeboard' in d) { S.endView = S.game ? endKey(S.game) : null; closeSheet(); render(); return; }
+  if ('showresult' in d) { S.endView = null; render(); return; }
   if ('close' in d && S.sheet && S.sheet.type === 'replay') { S.sheet = null; closeSheet(); render(); return; }
   if ('close' in d) { if (S.sheet === 'info' && histState().sheet === 'info') { history.back(); return; } S.sheet = null; closeSheet(); render(); return; }
   if (d.sheet === 'info') { S.sheet = 'info'; pushHist({ tab: 'play', sheet: 'info' }); render(); return; }

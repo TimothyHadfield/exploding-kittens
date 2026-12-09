@@ -204,6 +204,10 @@ main { min-height: 0; min-width: 0; position: relative; }
 .future span.S { background: #2a5a3f; color: #c8f5da; border-color: #2a5a3f; }
 
 .status { padding: 6px 12px; font-size: 14px; display: flex; align-items: center; gap: 8px; min-height: 40px; background: rgba(12, 14, 20, .62); }
+/* "See the board" (Tim, 2026-12-09): the result put aside, this bar brings it back */
+.status .endbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-weight: 650; }
+.status .endbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status .endbar .btn { flex: none; }
 .status .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .status b.you { color: var(--warm); }
 /* Your turn: a warm edge on the status line and a slow glow on Draw (no layout change). */

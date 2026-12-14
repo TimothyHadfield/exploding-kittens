@@ -40,11 +40,27 @@ export const ACH = [
 export const DAILY = { edition: 'original', players: 4, level: 'medium', names: ['Ada', 'Bo', 'Cy'] };
 export const dailyCfg = () => ({ edition: DAILY.edition, players: DAILY.players, fast: false, stack: true, five: true, twoBoth: false });
 
+// Names for the Stats tab (the game log, kit 2.0)
+export const LOG = { roundsName: 'Turns', note: 'No undo, hints, odds or card counts. Quitting is a loss.',
+  x: { place: { name: 'Place', dp: 1 }, draws: { name: 'Cards drawn', dp: 1 }, kittens: { name: 'Kittens drawn', dp: 1 }, defuses: { name: 'Defuses used', dp: 1 }, nopes: { name: 'Nopes played', dp: 1 }, risk: { name: 'Kitten chance when you drew', pct: true }, best: { name: 'Same choice as Hard', pct: true } } };
+const ED = { original: 'Original', imploding: 'Imploding', party: 'Party Pack' };
+export const variant = (g) => ED[g.cfg.edition] || g.cfg.edition || 'Original';
+export const seatOf = (g, me) => { const s = g.log[0] || {}; return s.players && s.first != null ? (me - s.first + s.players) % s.players + 1 : null; };
+/** review: the choices you made next to Hard's: [{ seat, pE, mine, same }] (local games only) */
+export function details(g, me, review) {
+  const n = (g.log[0] || {}).players, out = g.log.filter((e) => e.t === 'explode').map((e) => e.seat), s = summary(g.log, me);
+  const rv = (review || []).filter((r) => r.seat === me), dr = rv.filter((r) => /^draw/i.test(r.mine));
+  const at = out.indexOf(me);
+  return { rounds: g.turnNo || null, players: n, seat: seatOf(g, me), variant: variant(g),
+    x: { place: at >= 0 ? n - at : g.phase === 'over' ? 1 : null, draws: g.log.filter((e) => e.t === 'draw' && e.seat === me).length, kittens: s.kittens, defuses: s.defuses, nopes: g.log.filter((e) => e.t === 'nope' && e.seat === me).length,
+      risk: dr.length ? dr.reduce((a, r) => a + (r.pE || 0), 0) / dr.length : null, best: rv.length ? rv.filter((r) => r.same).length / rv.length : null } };
+}
+
 export function init(P, onDaily) {
   if (!P) return false;
   P.init({
     game: 'exploding-kittens', levels: LEVELS, achievements: ACH, draws: false,
-    modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, friends: { name: 'Pass the phone' } },
+    modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, friends: { name: 'Pass the phone' }, online: { name: 'Online' } }, log: LOG,
     daily: { title: 'Daily game', onPlay: () => onDaily && onDaily() },
   });
   return true;

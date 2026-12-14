@@ -2,6 +2,7 @@
 
 ## START HERE
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
+2026-12-14 (app.js v18, pwa 19): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/ekprofile.js`. A challenge game has no Undo, hint, kitten dial, Nope risk, card counts or Study mode. Pass-the-phone games are logged but never a challenge. Online games are now logged (not rated); not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
 Last updated: 2026-11-27 (fit pass: crowded seats in two rows so names show; live d4d73dc).
 
 ## Goal right now

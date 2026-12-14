@@ -14,7 +14,7 @@ import { renderLearn, learnClick, learnInput } from './learn.js';
 import { game as NETGAME, mergeView } from './netgame.js';
 import { createOnline } from './online.js?v=a3d0418b';
 import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=16';
-import * as EKP from './ekprofile.js?v=10';
+import * as EKP from './ekprofile.js?v=11';
 import * as EKC from './ekcoach.js?v=13';
 import { faceSVG, momentSVG } from './faces.js?v=10';
 import { replaySteps, replayHTML } from './replay.js?v=10';
@@ -33,10 +33,10 @@ const S = {
   gen: 0, sheet: null, newIds: new Set(),
   net: null, localBak: null, // online room snapshot; the local game waits in localBak
   // My stats, Undo and replay (local games only): mode null | 'daily' | 'tutorial',
-  // helped = Hint/Undo/Study used, recorded = result already in My stats,
+  // helped = Hint/Undo/Study used, recorded = result already in My stats, gid = this game in the game log,
   // undo = the game before each of your moves, moves = every move (replay),
   // mine = moves the person made (leaving after the first counts as a loss)
-  mode: null, helped: false, recorded: false, undo: [], moves: [], mine: 0,
+  mode: null, helped: false, recorded: false, undo: [], moves: [], mine: 0, gid: null,
   react: {}, // seat -> { mood, until }: a computer's face for a moment
 };
 const UNDO_MAX = 30;
@@ -59,7 +59,7 @@ function load() {
       S.game = d.game; S.seats = d.seats; S.review = d.review || []; S.seenLog = seenAfterReload(d.game.log);
       const m = d.meta || { recorded: true }; // a save from before My stats: that game never counts
       S.mode = ['daily', 'tutorial'].includes(m.mode) ? m.mode : null;
-      S.helped = !!m.helped; S.recorded = !!m.recorded; S.mine = +m.mine || 0;
+      S.helped = !!m.helped; S.recorded = !!m.recorded; S.mine = +m.mine || 0; S.gid = m.gid || null;
       S.moves = Array.isArray(m.moves) ? m.moves : [];
       S.undo = Array.isArray(d.undo) ? d.undo.filter((u) => u && u.game && u.game.log).slice(-UNDO_MAX) : [];
     }
@@ -69,7 +69,7 @@ function load() {
 function save() {
   try {
     const loc = S.net ? S.localBak || {} : S;
-    const meta = S.net ? (S.localBak || {}).meta || null : { mode: S.mode, helped: S.helped, recorded: S.recorded, mine: S.mine, moves: S.moves };
+    const meta = S.net ? (S.localBak || {}).meta || null : { mode: S.mode, helped: S.helped, recorded: S.recorded, mine: S.mine, moves: S.moves, gid: S.gid };
     const undo = (S.net ? (S.localBak || {}).undo || [] : S.undo).slice(-3); // whole games: keep the save small
     localStorage.setItem(LS, JSON.stringify({ settings: S.settings, setup: S.setup, game: loc.game || null, seats: loc.seats || null, review: loc.review || [], tab: S.tab, meta, undo }));
   } catch { /* private mode: play still works, just not saved */ }
@@ -257,6 +257,7 @@ function renderSetup() {
       </div>
     </div>
   </div></div>
+  ${P() && su.seats.filter((x) => x.type === 'me').length === 1 ? `<div class="chalbar">${P().challengeHTML()}</div>` : ''}
   <div class="dealbar">${S.game && S.game.phase !== 'over' ? '<button class="btn" data-resume>Back to game</button>' : ''}${anyOnline ? '<button class="btn primary" data-create style="min-height:52px;font-size:17px">Create online room</button>' : '<button class="btn primary" data-start style="min-height:52px;font-size:17px">Deal</button>'}</div>`;
 }
 
@@ -276,10 +277,10 @@ const myName = () => {
   return (su.myName || (seatName && seatName !== 'You' ? seatName : '') || 'Player').slice(0, 12);
 };
 // the local game's My stats / Undo / replay notes, parked while an online room is open
-const localMeta = () => ({ mode: S.mode, helped: S.helped, recorded: S.recorded, mine: S.mine, moves: S.moves });
+const localMeta = () => ({ mode: S.mode, helped: S.helped, recorded: S.recorded, mine: S.mine, moves: S.moves, gid: S.gid });
 function restoreMeta(m, undo) {
   m = m || {};
-  S.mode = m.mode || null; S.helped = !!m.helped; S.recorded = !!m.recorded; S.mine = m.mine || 0; S.moves = m.moves || [];
+  S.mode = m.mode || null; S.helped = !!m.helped; S.recorded = !!m.recorded; S.mine = m.mine || 0; S.moves = m.moves || []; S.gid = m.gid || null;
   S.undo = undo || [];
 }
 function leaveNet() {
@@ -292,6 +293,7 @@ function leaveNet() {
 function onNet(snap) {
   if (!snap || ['none', 'closed', 'left'].includes(snap.status)) {
     if (S.net) {
+      if (P()) P()[snap && snap.status === 'closed' ? 'cancel' : 'abandon']('online');
       if (snap && snap.status === 'closed') toast('The host closed the room.');
       leaveNet(); render();
     }
@@ -322,6 +324,7 @@ function onNet(snap) {
       if (snap.status === 'playing' && !g.log.some((e) => e.t === 'draw' || e.t === 'play')) { const me = snap.mySeat, log = g.log; cues = () => playCues(log, undefined, (s) => s === me); }
     }
     S.game = g; S.viewer = snap.mySeat;
+    logSync(); recordOnline(g, snap.mySeat);
   } else S.game = null;
   if (S.tab === 'play') render();
   if (cues) cues();
@@ -362,7 +365,12 @@ async function joinRoom() {
 
 // ------------------------------------------------------------------ game flow
 // kind: undefined (the setup screen's game) | 'daily' | 'tutorial'
-function startGame(kind) {
+function startGame(kind, sure) {
+  // a challenge game on the table: say what leaving costs first (today's unfinished Daily just carries on)
+  if (!sure && !S.net && chalOpen('g') && !(kind === 'daily' && S.mode === 'daily')) {
+    P().confirmQuit('g').then((y) => { if (y) startGame(kind, true); else render(); });
+    return;
+  }
   const su = S.setup;
   let cfg, seats, seed;
   if (kind === 'daily') {
@@ -386,7 +394,7 @@ function startGame(kind) {
   recordGame(); // a game left after your first move counts as a loss
   S.game = ng;
   S.seats = seats;
-  S.mode = kind || null; S.helped = !!S.settings.study && kind !== 'tutorial'; S.recorded = false; S.undo = []; S.moves = []; S.mine = 0; S.react = {};
+  S.mode = kind || null; S.helped = !!S.settings.study && kind !== 'tutorial'; S.recorded = false; S.undo = []; S.moves = []; S.mine = 0; S.react = {}; S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   if (kind === 'tutorial' && tour) { tour.reset(); setTimeout(() => tour.start(), 300); }
   S.review = []; S.sel = []; S.hint = null; S.sheet = null; S.shown = -1;
   S.seenLog = S.game.log.length;
@@ -403,7 +411,7 @@ function startGame(kind) {
 const botRng = (g, seat) => (S.mode ? makeRng((g.seed ^ Math.imul(g.log.length + 1, 0x9e3779b1)) + seat * 7919) : Math.random);
 
 const P = () => window.Profile || null;
-const canUndo = () => !S.net && S.mode !== 'daily' && humans().length === 1 && S.undo.length > 0 && S.game && S.game.phase !== 'over';
+const canUndo = () => !S.net && !isChal() && S.mode !== 'daily' && humans().length === 1 && S.undo.length > 0 && S.game && S.game.phase !== 'over';
 // Undo (vs computers, not in the Daily): back to just before your last move.
 function undo() {
   if (!canUndo()) return;
@@ -417,16 +425,44 @@ function undo() {
   COACH_UPDATE();
 }
 
+// ---- the game log (shared kit js/profile.js) follows the table: opens the record, or carries it on after a reload (repeats are ignored)
+const slotNow = () => (S.net ? 'online' : 'g');
+const isChal = () => !!P() && !!S.game && P().isChallenge(slotNow());
+const chalOpen = (slot) => { const o = P() && P().openGame(slot); return !!(o && o.c); };
+const odds = () => S.settings.odds && !isChal();
+function logSync() {
+  const pf = P(); if (!pf) return;
+  let code = null; try { code = localStorage.getItem('online.exploding-kittens'); } catch { /* blocked */ }
+  if (!S.net && !code) pf.settle(false, 'online');
+  const bots = (me) => S.seats.filter((x, i) => x.type === 'bot' && i !== me).map((x) => x.level);
+  if (S.net) {
+    const g = S.game, me = S.net.mySeat;
+    if (g && me >= 0 && g.phase !== 'over' && S.net.code) pf.begin({ slot: 'online', key: S.net.code, mode: 'online', players: S.seats.length, seat: EKP.seatOf(g, me), variant: EKP.variant(g), opp: bots(me) });
+    return;
+  }
+  const g = S.game;
+  if (!g || S.mode === 'tutorial') { pf.settle(false); return; }
+  if (S.recorded || g.phase === 'over' || !S.gid) return;
+  const me = humans()[0], solo = humans().length === 1;
+  if (me == null) return;
+  pf.begin({ key: S.gid, mode: solo ? 'computer' : 'friends', level: solo ? EKP.tableLevel(bots(me)) : null, players: S.seats.length, seat: EKP.seatOf(g, me), variant: EKP.variant(g), opp: bots(me), daily: S.mode === 'daily', seed: g.seed, challenge: solo ? undefined : false });
+}
+function recordOnline(g, me) {
+  if (!P() || !P().openGame('online') || g.phase !== 'over') return;
+  try { P().recordResult({ mode: 'online', level: null, won: g.winner === me, log: { ...EKP.details(g, me, null), slot: 'online' } }); } catch { /* the stats never stop the game */ }
+}
+
 // One result per game into My stats (the kit's Profile). Leaving a game after
-// your first move is a loss; the guided game and online rooms don't count.
+// your first move is a loss; the guided game doesn't count; online games are logged, not rated.
 function recordGame() {
   const g = S.game;
   if (!g || S.net || S.recorded || S.mode === 'tutorial' || !P()) return null;
   if (g.phase !== 'over' && S.mine === 0) return null; // never really started
   S.recorded = true;
   try {
-    const r = EKP.result(g, S.seats || [], { helped: S.helped || !!S.settings.study, daily: S.mode === 'daily' });
+    const r = EKP.result(g, S.seats || [], { helped: !isChal() && (S.helped || !!S.settings.study), daily: S.mode === 'daily' });
     if (!r) return null;
+    r.log = { ...EKP.details(g, humans()[0], S.review), ...(g.phase === 'over' ? {} : { abort: true }) };
     const out = P().recordResult(r);
     S.lastResult = { ...r, elo: out && out.elo };
     return out;
@@ -434,7 +470,7 @@ function recordGame() {
 }
 
 const DELAY = { fast: 280, normal: 700, slow: 1200 };
-let timer = null;
+let timer = null, sureLeave = false;
 // The ending is a moment: the last move stays on the table (winner glowing)
 // a few seconds before the result sheet (Catan lesson, 2026-11-25).
 const FINALE = { fast: 2300, normal: 4500, slow: 6000 };
@@ -573,7 +609,7 @@ function fxEl(spec, role) {
     case 'felt': return $('#p-felt');
     case 'hand': return $('#hand');
     case 'turn': return $('#p-status b.you');
-    case 'dialHot': return S.settings.odds && S.danger >= DANGER ? $('#p-felt .dial .ring') : null;
+    case 'dialHot': return odds() && S.danger >= DANGER ? $('#p-felt .dial .ring') : null;
     case 'game': return S.tab === 'play' ? $('#v-play .game') : $(`#v-${S.tab} .panel`);
     default: return null;
   }
@@ -616,7 +652,7 @@ function playCues(events, cur, mine = isHuman) {
 // A risky draw gets a short drumroll and a shaking pile first (under 400 ms).
 function tenseDraw(seat, fromBot = false) {
   if (S.drawing) return;
-  if (S.tab !== 'play' || !tensionOn(FX.settings, S.danger, S.settings.odds)) { act({ type: 'draw', seat }, fromBot); return; }
+  if (S.tab !== 'play' || !tensionOn(FX.settings, S.danger, odds())) { act({ type: 'draw', seat }, fromBot); return; }
   S.drawing = true;
   const g = S.game, gen = S.gen;
   FX.play('roll', isHuman(seat) ? undefined : { vol: 0.75 });
@@ -665,6 +701,7 @@ function nopeRisk(v, rows) {
 // ------------------------------------------------------------------ in-game render
 function renderPlay() {
   const root = $('#v-play');
+  logSync();
   if (S.net && (S.net.status !== 'playing' && S.net.status !== 'finished' || !S.game)) { renderLobby(); return; }
   if (!S.net && (!S.game || S.screen === 'setup')) { renderSetup(); return; }
   const g = S.game;
@@ -676,7 +713,7 @@ function renderPlay() {
   } else if (g.phase !== 'over') finaleUntil = 0;
   phaseSeen = g.phase;
   const champ = (s) => g.phase === 'over' && g.winner === s;
-  const study = S.settings.study && !S.net; // never online: it would show other hands
+  const study = S.settings.study && !S.net && !isChal(); // never online: it would show other hands
   const v = timed('r.view', () => view(g, study ? -1 : me));
   if (study) { v.me = me; v.hand = v.hands[me]; v.log = view(g, me).log; v.pending = view(g, me).pending; }
   const b = timed('r.belief', () => beliefFromLog(view(g, me).log, me, placeOpts()));
@@ -696,7 +733,7 @@ function renderPlay() {
   const kittens0 = b ? b.nE + ((g.ikIn ?? g.deck.some((c) => c.t === 'IK')) ? 1 : 0) : 0;
   // Streaking pack: someone may be holding a kitten, so the count is an estimate
   const kittens = Number.isInteger(kittens0) ? kittens0 : '≈' + kittens0.toFixed(1);
-  const dial = S.settings.odds ? `<div class="dial">${dialHTML(pDanger, 'next is a kitten')}
+  const dial = odds() ? `<div class="dial">${dialHTML(pDanger, 'next is a kitten')}
       <div class="cap">${kittens} kitten${kittens === 1 ? '' : 's'} · ${v.deckCount} cards ${help('Exact chance the top card is a kitten, from everything you have seen: cards drawn, See the Future, where you hid kittens. Computers hide kittens by habit (Hard: usually right where the next player draws, sometimes deeper), and the odds use that; when a person hides one, every spot counts as equally likely. Shuffles wipe what you knew. Small boxes: the next 3 cards.')}</div>
       ${futureHTML(b)}
     </div>` : '<div></div>';
@@ -792,9 +829,9 @@ function renderPlay() {
   const kind = noDiscard ? null : kind0;
   const playLabel = !selTypes.length ? 'Play' : noDiscard ? 'Discard is empty' : !kind ? 'Not a play' : kind === 'single' ? `Play ${CARD[selTypes[0]].short}` : kind === 'pair' ? 'Play pair' : kind === 'triple' ? 'Play 3 of a kind' : 'Play 5 different';
   const rows = b ? trackerRows(v, b) : [];
-  const risk = kind && S.settings.odds ? nopeRisk(view(g, me), rows) : 0;
+  const risk = kind && odds() ? nopeRisk(view(g, me), rows) : 0;
 
-  const tracker = `<div class="panel tracker"><h2>Cards ${help('Unseen = not in the discard pile and not in your hand: somewhere in the pile or in other hands. Kittens are always in the pile.')}</h2>
+  const tracker = isChal() ? '' : `<div class="panel tracker"><h2>Cards ${help('Unseen = not in the discard pile and not in your hand: somewhere in the pile or in other hands. Kittens are always in the pile.')}</h2>
     <table><tr><th>Card</th><th>Game</th><th>Played</th><th>Yours</th><th>Unseen</th></tr>
     ${rows.map((r) => `<tr><td><span class="dot" style="background:${CARD[r.t].color}"></span>${CARD[r.t].short}</td><td>${r.inGame}</td><td>${r.disc}</td><td>${r.mine}</td><td><b>${r.unseen}</b></td></tr>`).join('')}</table></div>`;
   const logHtml = `<div class="panel"><h2>Log</h2><div class="log" id="loglist">${lastLines.slice(-60).map((l) => `<div>${l}</div>`).join('')}</div></div>`;
@@ -824,7 +861,7 @@ function renderPlay() {
   patch('p-felt', deck + dial + discard);
   const endView = g.phase === 'over' && S.endView && S.endView === endKey(g);
   patch('p-status', endView ? `<div class="grow endbar"><span>Game over · ${winTitle(g, me)}</span><button class="btn small primary" data-showresult>Show result</button></div>
-        <button class="btn small ghost phone-only" data-sheet="info" aria-label="Cards and log">Cards</button>` : `<div class="grow">${status}</div>
+        <button class="btn small ghost phone-only" data-sheet="info" aria-label="Cards and log">Cards</button>` : `${isChal() ? P().markHTML(slotNow()) : ''}<div class="grow">${status}</div>
         <button class="btn small ghost phone-only" data-sheet="info" aria-label="Cards and log">Cards</button>
         <button class="btn small ghost" data-newgame>${g.phase === 'over' ? 'New' : 'Menu'}</button>`);
   patch('p-hint', S.hint ? esc(S.hint.text) : '');
@@ -836,9 +873,10 @@ function renderPlay() {
   handEl.style.setProperty('--cw', fan.cw + 'px'); // handCardW is the one source (phone sideways sizes to the height)
   const newIds = S.newIds;
   const handNew = patch('hand', handHtml || '<span class="muted" style="margin:auto">No cards</span>');
-  const undoBtn = !S.net && S.mode !== 'daily' && humans().length === 1 ? `<button class="btn undo" data-undo aria-label="Undo your last move" title="Undo" ${canUndo() ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : '';
+  const undoBtn = !S.net && !isChal() && S.mode !== 'daily' && humans().length === 1 ? `<button class="btn undo" data-undo aria-label="Undo your last move" title="Undo" ${canUndo() ? '' : 'disabled'}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : '';
   $('#p-acts').classList.toggle('has-undo', !!undoBtn);
-  patch('p-acts', `${undoBtn}<button class="btn" data-hint ${myTurn ? '' : 'disabled'}>Hint</button>
+  $('#p-acts').classList.toggle('no-hint', isChal());
+  patch('p-acts', `${undoBtn}${isChal() ? '' : `<button class="btn" data-hint ${myTurn ? '' : 'disabled'}>Hint</button>`}
           ${iAmBlind ? `<button class="btn warm" data-blindplay ${myTurn && hand.length ? '' : 'disabled'}>Play a random card</button>`
     : `<button class="btn warm" data-play ${myTurn && kind ? '' : 'disabled'}>${playLabel}${risk ? ` <small style="font-weight:600;opacity:.75">· Nope ${Math.round(risk * 100)}%</small>` : ''}</button>`}
           <button class="btn primary" data-draw ${myTurn ? '' : 'disabled'}>Draw</button>`);
@@ -1167,7 +1205,7 @@ function onClick(e) {
   if ('start' in d) { S.screen = null; try { history.replaceState({ tab: 'play' }, ''); } catch { /* no history */ } startGame(); return; }
   if ('create' in d) { createRoom(); return; }
   if ('join' in d) { joinRoom(); return; }
-  if ('leave' in d) { const n = net; leaveNet(); render(); if (n) n.leave(); return; }
+  if ('leave' in d) { if (!sureLeave && chalOpen('online')) { P().confirmQuit('online').then((y) => { if (y) { sureLeave = true; t.click(); sureLeave = false; } }); return; } if (P()) P().abandon('online'); const n = net; leaveNet(); render(); if (n) n.leave(); return; }
   if ('netstart' in d) { getNet().start().then((r) => { if (!r.ok) toast(r.message); }); return; }
   if (d.seatkind) {
     const i = +d.seatkind;

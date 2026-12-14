@@ -72,6 +72,9 @@ main { min-height: 0; min-width: 0; position: relative; }
 /* ------------------------------------------------ setup */
 .dealbar { padding: 10px 14px 12px; border-top: 1px solid var(--line); display: flex; gap: 10px; max-width: 560px; margin: 0 auto; width: 100%; }
 .dealbar .btn { flex: 1; }
+.chalbar { padding: 4px 14px 0; border-top: 1px solid var(--line); max-width: 560px; margin: 0 auto; width: 100%; }
+.chalbar + .dealbar { border-top: 0; padding-top: 4px; }
+.status .pf-mark { flex: none; }
 .setup { padding: 14px; gap: 12px; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; width: 100%; }
 .hero { display: flex; align-items: center; gap: 14px; }
 .hero .art { width: 64px; flex: none; transform: rotate(-6deg); }
@@ -384,6 +387,7 @@ details.rules p, details.rules li { color: #c9cde0; font-size: 14px; }
 /* Undo: a narrow icon button left of Hint (only in games vs computers) */
 .acts.has-undo { grid-template-columns: 48px auto 1fr 1fr; }
 .acts .undo { padding: 0; }
+.acts.no-hint { grid-template-columns: 1fr 1fr; }
 /* My stats / Daily / Rules on the setup screen and Settings */
 .more-row { display: flex; gap: 8px; }
 .more-row .btn { flex: 1; min-height: 40px; }

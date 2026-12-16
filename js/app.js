@@ -12,7 +12,7 @@ import './tablekit.js?v=8';
 import { cuesFor, runCues, tableCues, defineSounds, tensionOn, DANGER } from './sfx.js?v=13';
 import { renderLearn, learnClick, learnInput } from './learn.js';
 import { game as NETGAME, mergeView } from './netgame.js';
-import { createOnline } from './online.js?v=a3d0418b';
+import { createOnline, findPlayers } from './online.js?v=9e5f984d';
 import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=16';
 import * as EKP from './ekprofile.js?v=11';
 import * as EKC from './ekcoach.js?v=13';
@@ -250,7 +250,7 @@ function renderSetup() {
       <div class="seats">${su.seats.map(seatRow).join('')}</div>
       <p class="muted" style="font-size:12.5px;margin:8px 0 0">More than one human: pass the phone. Online friend: they play on their own phone. Rule switches are in Settings.</p>
     </div>
-    <div class="panel"><h2>Join a friend's game ${help('Your friend sets a seat to Online friend and taps Create online room. Type the 5-letter code they see.')}</h2>
+    <div class="panel"><h2>Join a friend's game ${help('Your friend sets a seat to Online friend and taps Create online room. Type the 2-digit code they see, or tap Find players.')}</h2>
       <div class="seats">
         <div class="seat" style="grid-template-columns:1fr"><input id="joinname" value="${esc(su.myName || '')}" maxlength="12" placeholder="Your name" aria-label="Your name" data-myname></div>
         <div class="seat" style="grid-template-columns:1fr auto"><input id="joincode" maxlength="5" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code" style="text-transform:uppercase;letter-spacing:2px"><button class="btn small" data-join>Join</button></div>
@@ -271,6 +271,16 @@ function getNet() {
   }
   return net;
 }
+// "Find players" (shared online.js): lists waiting rooms; a tap types the code and presses Join.
+// "Make a room and wait" opens a room with seat 2 as the online friend if no seat is one yet.
+findPlayers({
+  online: getNet, code: '#joincode', join: '[data-join]', after: '[data-join]',
+  onCreate: () => {
+    const su = S.setup;
+    if (!su.seats.some((x) => x.type === 'online') && su.seats[1]) { su.seats[1] = { type: 'online', name: 'Friend' }; save(); render(); }
+    createRoom();
+  },
+});
 const myName = () => {
   const su = S.setup;
   const seatName = (su.seats.find((x) => x.type === 'me') || {}).name;
@@ -357,7 +367,7 @@ async function createRoom() {
 }
 async function joinRoom() {
   const code = (($('#joincode') || {}).value || '').trim().toUpperCase();
-  if (!/^[A-Z0-9]{5}$/.test(code)) { FX.play('error'); toast('Type the 5-letter room code.'); return; }
+  if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { FX.play('error'); toast('Type the room code.'); return; }
   toast('Joining…');
   const r = await getNet().joinRoom(code, myName());
   if (!r.ok) { toast(r.message); if (S.net) { leaveNet(); render(); } }

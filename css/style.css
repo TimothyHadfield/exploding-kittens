@@ -464,3 +464,6 @@ details.rules p, details.rules li { color: #c9cde0; font-size: 14px; }
 /* the "New to Exploding Kittens?" card: placed by game-coach 1.2.0 (place 'auto', avoids .dealbar);
    rules-sheet links: the kit's ink-blue */
 .coach-rules-body .vid-by { color: #6b5d4f; }
+
+/* Find players (shared online.js): full width under the code box and Join */
+.seat [data-online-find] { grid-column: 1 / -1; }

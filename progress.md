@@ -88,7 +88,7 @@ Online: sounds come from the snapshot log diff, so every player hears every move
 
 ## Traps
 - 2026-12-01: My stats tabs carry `data-tab` too; `js/profile.js` now stops that tap from reaching the page's tab handler (it blanked the screen). Keep it when re-copying the kit.
-- **2026-12-30: profile kit 2.4.2** (build 24): the phone's Back closes My stats and Rules instead of leaving the site (`Profile.backStep` in `openRules`). Games between friends aren't wired here, so that part of the kit stays off.
+- **2026-12-30: profile kit 2.4.2 + shared `online.js` a77165e1** (build 25; a winner who leaves a finished online game keeps their name): the phone's Back closes My stats and Rules instead of leaving the site (`Profile.backStep` in `openRules`). Games between friends aren't wired here, so that part of the kit stays off.
 - **2026-12-30: game-pwa kit 1.5.0** (build 22): the "New version" check no longer fires on a deploy that didn't happen. A newer server date is only a hint now; the live files must really differ (`js/pwa.js`, `sw.js`, `tools/pwa-check.mjs` copied unchanged).
 - **online.js cache stamp (2026-10-27):** every import of `js/online.js` uses `?v=9e5f984d` (2026-12-16: + "Find players" button, 2-digit codes), the `_online` content stamp. After a re-copy: put the new stamp from `node ../_online/tools/stamp.mjs` there, bump the importing file's `?v=` (and pwa.js `data-version`), then `node ../_online/tools/stamp.mjs --check .` must say OK.
 - `js/online.js` is a verbatim copy of the shared module. Don't edit it here.

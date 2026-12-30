@@ -12,7 +12,7 @@ import './tablekit.js?v=8';
 import { cuesFor, runCues, tableCues, defineSounds, tensionOn, DANGER } from './sfx.js?v=13';
 import { renderLearn, learnClick, learnInput } from './learn.js';
 import { game as NETGAME, mergeView } from './netgame.js';
-import { createOnline, findPlayers } from './online.js?v=9e5f984d';
+import { createOnline, findPlayers } from './online.js?v=a77165e1';
 import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=16';
 import * as EKP from './ekprofile.js?v=11';
 import * as EKC from './ekcoach.js?v=13';

@@ -1128,7 +1128,8 @@ function replayGo(to) {
 }
 function openRules() {
   if (!window.COACH) return;
-  window.COACH.rules({ ...EKC.RULES });
+  // onClose + backStep (profile kit): the phone's Back closes the rules
+  window.COACH.rules({ ...EKC.RULES, onClose: P() && P().backStep(() => window.COACH.closeRules()) });
 }
 function dailyDone() { try { return !!(P() && P().daily.played()); } catch { return false; } }
 

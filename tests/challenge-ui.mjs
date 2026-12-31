@@ -13,7 +13,11 @@ const calm = async (p) => { for (let i = 0; i < 40; i++) { if (await p.evaluate(
 await check({
   game: 'exploding-kittens', url: process.argv[2], out: process.argv[3],
   init: () => { try { if (!localStorage.getItem('ek:v1')) localStorage.setItem('ek:v1', JSON.stringify({ settings: { speed: 'fast', odds: true, study: true }, setup: { edition: 'original', players: 2, seats: [{ type: 'me', name: 'You' }, { type: 'bot', level: 'easy', name: 'Ada' }] } })); } catch (e) {} },
-  ready: async (p) => { await p.waitForTimeout(800); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click(); },
+  ready: async (p) => { await p.waitForTimeout(800); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click();
+    // the first screen: on with the saved game, else the Original card
+    const go = p.locator('[data-st-go]:visible'), card = p.locator('[data-st-card="original"]:visible');
+    if (await go.count()) await go.click(); else if (await card.count()) await card.click();
+    await p.waitForTimeout(150); },
   start: async (p) => { await p.click('[data-start]'); await p.waitForTimeout(500); const d = p.locator('.pf-dlg [data-a="1"]'); if (await d.isVisible()) await d.click(); await p.waitForTimeout(300); await calm(p); },
   off: (p) => p.evaluate(() => !document.querySelector('[data-undo], [data-hint], #p-felt .dial, .tracker')),
   move: async (p) => { for (let i = 0; i < 20; i++) { const n = await p.evaluate(() => EK.S.mine); await step(p); if (n || await p.evaluate(() => EK.S.mine)) break; await p.waitForTimeout(200); } await p.waitForTimeout(400); },

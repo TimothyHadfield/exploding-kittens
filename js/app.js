@@ -27,6 +27,7 @@ const BOT_NAMES = ['Ada', 'Bo', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy'];
 // ------------------------------------------------------------------ state
 const S = {
   tab: 'play',
+  cards: false, // the first screen is up (a picture card per deck): the table and the computers wait
   settings: { fast: false, stack: true, five: true, twoBoth: false, streak: false, study: false, odds: true, speed: 'normal' },
   setup: { edition: 'original', players: 4, seats: null },
   game: null, seats: null, viewer: 0, shown: -1, sel: [], hint: null, review: [], seenLog: 0,
@@ -158,11 +159,19 @@ function describe(e, me) {
 // ------------------------------------------------------------------ tabs
 // Each tab switch is a history step, so the phone's Back returns to the last
 // tab instead of leaving the site.
-function setTab(t, how = 'push') {
+// The address: the first screen has none, #play goes straight in (a reload in
+// the middle of a game keeps it). cards = Play opens on its first screen
+// (never over an online room).
+const urlOf = (t, cards) => (t === 'play' && !cards ? '#play' : location.pathname + location.search);
+function setTab(t, how = 'push', cards = false) {
+  const was = S.cards;
+  S.cards = t === 'play' && !!cards && !S.net;
   try {
-    if (how === 'push' && t !== S.tab) history.pushState({ tab: t }, '');
-    else if (how === 'replace') history.replaceState({ tab: t }, '');
+    const st = S.cards ? { tab: t, cards: 1 } : { tab: t };
+    if (how === 'push' && (t !== S.tab || S.cards !== was)) history.pushState(st, '', urlOf(t, S.cards));
+    else if (how === 'replace') history.replaceState(st, '', urlOf(t, S.cards));
   } catch { /* history not available */ }
+  if (S.cards) { S.screen = null; S.sheet = null; clearTimeout(timer); }
   S.tab = t;
   closeSheet();
   document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false'));
@@ -173,7 +182,7 @@ function setTab(t, how = 'push') {
 }
 
 const histState = () => { try { return history.state || {}; } catch { return {}; } };
-const pushHist = (st) => { try { history.pushState(st, ''); } catch { /* history not available */ } };
+const pushHist = (st) => { try { history.pushState(st, '', urlOf(st.tab, st.cards)); } catch { /* history not available */ } };
 // Menu (setup) during a game is its own Back step, and the computers wait
 // while it's open so typing there isn't interrupted.
 function openMenu() {
@@ -181,19 +190,21 @@ function openMenu() {
   if (S.game && histState().screen !== 'setup') pushHist({ tab: 'play', screen: 'setup' });
   render();
 }
-function resumeGame() { S.screen = null; render(); step(); }
+function resumeGame() { S.cards = false; S.screen = null; render(); step(); }
 function onPop(e) {
-  const st = (e && e.state) || {};
+  const st = (e && e.state) || { tab: 'play', cards: !location.hash };
   // Back closes the rules sheet or My stats first
   if (window.COACH && window.COACH.rulesOpen()) { window.COACH.closeRules(); return; }
   if (P() && P().isOpen()) { P().closePanel(); return; }
   if (!S.net && S.tab === 'play' && st.tab === 'play') {
+    if (st.cards) { if (!S.cards) setTab('play', 'none', true); return; }
+    if (S.cards) { S.cards = false; if (S.game && st.screen !== 'setup') { resumeGame(); return; } }
     if (S.sheet === 'info' && st.sheet !== 'info') { S.sheet = null; closeSheet(); render(); return; }
     if (st.screen === 'setup' && S.game) { S.screen = 'setup'; clearTimeout(timer); closeSheet(); render(); return; }
     if (st.screen !== 'setup' && S.screen === 'setup' && S.game) { resumeGame(); return; }
   }
   if (S.sheet === 'info') { S.sheet = null; closeSheet(); }
-  if (st.tab) setTab(st.tab, 'none');
+  if (st.tab) { setTab(st.tab, 'none', st.cards); if (S.tab === 'play' && !S.cards) step(); }
 }
 
 // Timing probe for tests: window.EK.perf collects ms per step when switched on.
@@ -212,6 +223,48 @@ function render() {
   else if (S.tab === 'learn') $('#v-learn').innerHTML = renderLearn();
   else if (S.tab === 'settings') renderSettings();
 }
+
+// ------------------------------------------------------------------ the first screen: a picture card per deck
+// (js/start.js, the look shared with other games; pictures js/start-art.js)
+const DECKS = [
+  { id: 'original', name: EDITIONS.original.label, sub: '56 cards, 2–5 players' },
+  { id: 'imploding', name: EDITIONS.imploding.label, sub: 'Adds 20 cards' },
+  { id: 'streak', name: 'Streaking pack', sub: 'Adds 15 cards' },
+  { id: 'party', name: EDITIONS.party.label, sub: '2–10 players' },
+];
+const deckOf = (cfg) => (cfg.edition === 'original' && cfg.streak ? 'streak' : cfg.edition);
+// a card is a starting point: its own deck or pack, the other pack off (the setup has the switch to add it).
+// The Party Pack can't take the Streaking pack, so there the switch stays as it was.
+function pickDeck(k) {
+  S.setup.edition = k === 'streak' ? 'original' : k;
+  if (k !== 'party') S.settings.streak = k === 'streak';
+  save(); openSetup();
+}
+// from the cards to the setup; the game you left stays on the table behind it (Back to game), as with Menu
+function openSetup() {
+  S.cards = false; S.screen = 'setup';
+  pushHist({ tab: 'play', screen: 'setup', via: 'cards' });
+  render(); $('#v-play .scroll').scrollTop = 0;
+}
+const leftTurn = (g) => (g.phase === 'over' ? 'Game over' : waitingOn(g).some((s) => isHuman(s)) ? 'Your turn' : g.alive.filter(Boolean).length + ' still in');
+function renderCards() {
+  const g = S.game;
+  if (!$('#start')) $('#v-play').innerHTML = '<div class="cardtable tbl-surface tbl-wood-dark"><div class="st" id="start"></div></div>';
+  window.START.show($('#start'), {
+    cards: DECKS.map((d) => ({ ...d, art: window.EkStartArt(d.id), now: g && deckOf(g.cfg) === d.id ? (g.phase === 'over' ? 'Game over' : 'Playing') : '' })),
+    cont: g ? [S.mode === 'tutorial' ? 'Guided first game' : S.mode === 'daily' ? 'Daily game' : DECKS.find((d) => d.id === deckOf(g.cfg)).name, S.seats.length + ' players', leftTurn(g)].join(' · ') : '',
+    links: [['online', 'Play online'], ...(P() ? [['daily', dailyDone() ? 'Daily ✓' : 'Daily game'], ['stats', 'My stats']] : [])],
+    pick: pickDeck,
+    rules: window.COACH ? (k) => openRules(k === 'original' ? undefined : 'options') : undefined,
+    go: () => { pushHist({ tab: 'play' }); resumeGame(); },
+    link: (k) => {
+      if (k === 'daily') openDaily();
+      else if (k === 'stats') P().openPanel();
+      else { openSetup(); const j = $('#joinpanel'); if (j) j.scrollIntoView({ block: 'end' }); }
+    },
+  });
+}
+function openDaily() { if (dailyDone()) P().openPanel({ tab: 'daily' }); else startGame('daily'); }
 
 // ------------------------------------------------------------------ setup screen
 function renderSetup() {
@@ -238,19 +291,20 @@ function renderSetup() {
     } catch (err) { return esc(err.message); }
   })();
   $('#v-play').innerHTML = `<div class="scroll" style="flex:1"><div class="setup">
-    <div class="hero"><div class="art">${cardSVG('EK')}</div>
+    <div class="hero">${window.START.back('All decks')}<div class="art">${cardSVG('EK')}</div>
       <div><h2>Play</h2><p>Last player not exploded wins. Odds shown as you play.</p></div></div>
     ${P() ? `<div class="more-row"><button class="btn small pf-open" data-stats>${P().avatarSVG(P().avatar, 22)}My stats</button><button class="btn small" data-daily>${dailyDone() ? 'Daily ✓' : 'Daily game'}</button>${window.COACH ? '<button class="btn small" data-rules>Rules</button>' : ''}</div>` : ''}
     <div class="panel"><h2>Deck</h2>
       <div class="seg" role="group">${Object.entries(EDITIONS).map(([k, v]) => `<button data-edition="${k}" aria-pressed="${su.edition === k}">${v.label}</button>`).join('')}</div>
       <p class="muted" style="font-size:13px;margin:8px 0 0">${deckInfo} ${help('Original: 56 cards, 2–5 players. Imploding adds 20 cards and a 6th player. Party Pack: 2–10 players, uses paw-print cards for 2–3 players, the rest for 4–7, all of them for 8–10.')}</p>
+      <div class="addon${ed.streak ? '' : ' off'}"><span class="grow">Streaking pack ${help('Adds 15 cards from the Streaking Kittens expansion (not with the Party Pack).')}</span><label class="switch"><input type="checkbox" data-set="streak" ${S.settings.streak && ed.streak ? 'checked' : ''} ${ed.streak ? '' : 'disabled'} aria-label="Streaking pack"><span></span></label></div>
     </div>
     <div class="panel"><div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">Players</h2>
       <div class="stepper"><button data-players="-1" aria-label="Fewer players">−</button><b>${su.players}</b><button data-players="1" aria-label="More players">+</button></div></div>
       <div class="seats">${su.seats.map(seatRow).join('')}</div>
       <p class="muted" style="font-size:12.5px;margin:8px 0 0">More than one human: pass the phone. Online friend: they play on their own phone. Rule switches are in Settings.</p>
     </div>
-    <div class="panel"><h2>Join a friend's game ${help('Your friend sets a seat to Online friend and taps Create online room. Type the 2-digit code they see, or tap Find players.')}</h2>
+    <div class="panel" id="joinpanel"><h2>Join a friend's game ${help('Your friend sets a seat to Online friend and taps Create online room. Type the 2-digit code they see, or tap Find players.')}</h2>
       <div class="seats">
         <div class="seat" style="grid-template-columns:1fr"><input id="joinname" value="${esc(su.myName || '')}" maxlength="12" placeholder="Your name" aria-label="Your name" data-myname></div>
         <div class="seat" style="grid-template-columns:1fr auto"><input id="joincode" maxlength="5" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code" style="text-transform:uppercase;letter-spacing:2px"><button class="btn small" data-join>Join</button></div>
@@ -309,7 +363,8 @@ function onNet(snap) {
     }
     return;
   }
-  if (!S.net) { S.localBak = { game: S.game, seats: S.seats, review: S.review, meta: localMeta(), undo: S.undo }; S.game = null; S.review = []; restoreMeta(null, []); S.gen++; clearTimeout(timer); }
+  if (!S.net) { S.localBak = { game: S.game, seats: S.seats, review: S.review, meta: localMeta(), undo: S.undo }; S.game = null; S.review = []; restoreMeta(null, []); S.gen++; clearTimeout(timer);
+    if (S.cards) { S.cards = false; try { history.replaceState({ tab: S.tab }, '', urlOf(S.tab)); } catch { /* no history */ } } }
   S.net = snap;
   S.screen = null;
   let cues = null;
@@ -376,9 +431,11 @@ async function joinRoom() {
 // ------------------------------------------------------------------ game flow
 // kind: undefined (the setup screen's game) | 'daily' | 'tutorial'
 function startGame(kind, sure) {
-  // a challenge game on the table: say what leaving costs first (today's unfinished Daily just carries on)
-  if (!sure && !S.net && chalOpen('g') && !(kind === 'daily' && S.mode === 'daily')) {
-    P().confirmQuit('g').then((y) => { if (y) startGame(kind, true); else render(); });
+  // a game still going: say what leaving costs first (today's unfinished Daily just carries on)
+  const left = S.game && S.game.phase !== 'over' && S.mode !== 'tutorial';
+  if (!sure && !S.net && P() && (left || chalOpen('g')) && !(kind === 'daily' && S.mode === 'daily')) {
+    P().confirmQuit('g', { always: true, title: chalOpen('g') ? '' : 'Quit this game?' + (S.mine > 0 && !S.recorded ? ' It counts as a loss.' : '') })
+      .then((y) => { if (y) startGame(kind, true); else if (!S.cards && S.game) { ontoTable(); resumeGame(); } else render(); });
     return;
   }
   const su = S.setup;
@@ -388,7 +445,7 @@ function startGame(kind, sure) {
     seats = [{ type: 'me', name: myName() === 'Player' ? 'You' : myName() }, ...EKP.DAILY.names.map((n) => ({ type: 'bot', level: EKP.DAILY.level, name: n }))];
     seed = P().daily.seed() | 0;
     // one Daily a day: an unfinished one carries on, a played one can't be dealt again
-    if (S.game && !S.net && S.mode === 'daily' && S.game.seed === seed && S.game.phase !== 'over') { resumeGame(); return; }
+    if (S.game && !S.net && S.mode === 'daily' && S.game.seed === seed && S.game.phase !== 'over') { ontoTable(); resumeGame(); return; }
     if (dailyDone()) { toast("Today's Daily is done. A new one comes tomorrow."); return; }
   } else if (kind === 'tutorial') {
     cfg = { ...EKC.CFG };
@@ -402,6 +459,7 @@ function startGame(kind, sure) {
   let ng;
   try { ng = newGame(cfg, seed); } catch (e) { toast(e.message); return; }
   recordGame(); // a game left after your first move counts as a loss
+  ontoTable();
   S.game = ng;
   S.seats = seats;
   S.mode = kind || null; S.helped = !!S.settings.study && kind !== 'tutorial'; S.recorded = false; S.undo = []; S.moves = []; S.mine = 0; S.react = {}; S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -414,6 +472,13 @@ function startGame(kind, sure) {
   save();
   step();
   playCues(S.game.log, undefined);
+}
+
+// the game takes the screen: the setup's history entry becomes the table's, the cards stay one Back away
+function ontoTable() {
+  if (S.cards) pushHist({ tab: 'play' });
+  else if (histState().screen === 'setup') { try { history.replaceState({ tab: 'play' }, '', urlOf('play')); } catch { /* no history */ } }
+  S.cards = false; S.screen = null;
 }
 
 // The Daily and the guided game: the computers' choices follow from the game
@@ -494,6 +559,7 @@ function winTitle(g, me) {
 function step() {
   clearTimeout(timer);
   const g = S.game;
+  if (S.cards && !S.net) { renderIfPlay(); return; } // the first screen is up: the computers wait for Continue
   if (S.net) { if (g) S.viewer = S.net.mySeat; renderIfPlay(); return; } // the host's browser runs the computers
   if (!g) { renderIfPlay(); return; }
   if (g.phase === 'over') { S.viewer = humans()[0] ?? 0; renderIfPlay(); return; }
@@ -712,6 +778,7 @@ function nopeRisk(v, rows) {
 function renderPlay() {
   const root = $('#v-play');
   logSync();
+  if (S.cards) { renderCards(); return; }
   if (S.net && (S.net.status !== 'playing' && S.net.status !== 'finished' || !S.game)) { renderLobby(); return; }
   if (!S.net && (!S.game || S.screen === 'setup')) { renderSetup(); return; }
   const g = S.game;
@@ -1126,10 +1193,10 @@ function replayGo(to) {
   render();
   const r2 = $('#sheet .sheet'); if (r2) r2.scrollTop = keep;
 }
-function openRules() {
+function openRules(open) {
   if (!window.COACH) return;
   // onClose + backStep (profile kit): the phone's Back closes the rules
-  window.COACH.rules({ ...EKC.RULES, onClose: P() && P().backStep(() => window.COACH.closeRules()) });
+  window.COACH.rules({ ...EKC.RULES, open, onClose: P() && P().backStep(() => window.COACH.closeRules()) });
 }
 function dailyDone() { try { return !!(P() && P().daily.played()); } catch { return false; } }
 
@@ -1142,7 +1209,7 @@ function setupCoach() {
   tour = C.tour({
     id: EKC.ID,
     steps: EKC.steps({ game: () => (S.mode === 'tutorial' && !S.net ? S.game : null), sheet: () => { const h = $('#sheet h3'); return h ? h.textContent : ''; } }),
-    pauseIf: () => S.tab !== 'play' || S.mode !== 'tutorial' || !!S.net || S.screen === 'setup' || !S.game || (P() && P().isOpen()) || C.rulesOpen(),
+    pauseIf: () => S.tab !== 'play' || S.mode !== 'tutorial' || !!S.net || S.cards || S.screen === 'setup' || !S.game || (P() && P().isOpen()) || C.rulesOpen(),
     onFinish: () => {},
   });
   new MutationObserver(() => C.update()).observe(document.body, { childList: true });
@@ -1151,7 +1218,7 @@ function setupCoach() {
 function offerTutorial() {
   const C = window.COACH;
   if (!C || !tour || S.game || S.net || S.tab !== 'play' || C.offered(EKC.ID)) return;
-  C.offer({ id: EKC.ID, title: 'New to Exploding Kittens?', text: 'Play one guided game against two Easy computers.', yes: 'Teach me', no: 'No thanks', onYes: () => { S.screen = null; startGame('tutorial'); }, place: 'auto', avoid: ['.dealbar'] });
+  C.offer({ id: EKC.ID, title: 'New to Exploding Kittens?', text: 'Play one guided game against two Easy computers.', yes: 'Teach me', no: 'No thanks', onYes: () => startGame('tutorial'), place: 'auto', avoid: ['.dealbar', '.st-tx'] });
 }
 
 // ------------------------------------------------------------------ settings
@@ -1183,12 +1250,14 @@ function renderSettings() {
 // ------------------------------------------------------------------ events
 function onClick(e) {
   const t = e.target.closest('button, [data-cardinfo]');
-  if (!t) return;
+  if (!t || Object.keys(t.dataset).some((k) => k.startsWith('st') && /^st[A-Z]/.test(k))) return; // the first screen has its own taps
   // the second tap of a double-tap must not land on a sheet that just popped up
   if (t.closest('#sheet') && Date.now() - sheetSeen.at < 320) return;
   const d = t.dataset;
   if (d.help) { toast(d.help); return; }
-  if (d.tab) { setTab(d.tab); return; }
+  // Play leads to the game on the table, else to the cards; tapped again there, always to the cards
+  if (d.tab) { const pl = d.tab === 'play', cards = pl && (S.tab === 'play' || !S.game); if (!pl || S.tab !== 'play' || !S.cards) { setTab(d.tab, 'push', cards); if (pl && !cards) step(); } return; }
+  if (t.classList.contains('st-back')) { setTab('play', 'push', true); return; }
   if (S.tab === 'table') {
     const n0 = tableEvents().length;
     if (tableClick(t)) { render(); const ev = tableEvents(); if (ev.length > n0) runCues(tableCues(ev.slice(n0)), FX, FXDOM); }
@@ -1197,7 +1266,7 @@ function onClick(e) {
   if (S.tab === 'learn') { if (learnClick(t)) render(); return; }
   if ('rules' in d) { openRules(); return; }
   if ('stats' in d) { if (P()) P().openPanel(); return; }
-  if ('tutorial' in d) { setTab('play'); S.screen = null; startGame('tutorial'); return; }
+  if ('tutorial' in d) { setTab('play'); startGame('tutorial'); return; }
   if (S.tab === 'settings') {
     if (settingsTap(d, S.settings)) { save(); render(); }
     return;
@@ -1206,14 +1275,11 @@ function onClick(e) {
   const g = S.game;
   if (d.edition) { S.setup.edition = d.edition; save(); render(); return; }
   if (d.players) { S.setup.players += +d.players; save(); render(); return; }
-  if ('daily' in d) {
-    if (dailyDone()) { if (P()) P().openPanel({ tab: 'daily' }); return; }
-    S.screen = null; try { history.replaceState({ tab: 'play' }, ''); } catch { /* no history */ } startGame('daily'); return;
-  }
+  if ('daily' in d) { openDaily(); return; }
   if ('undo' in d) { undo(); return; }
   if ('replay' in d) { openReplay(); return; }
   if (d.rp) { replayGo(d.rp); return; }
-  if ('start' in d) { S.screen = null; try { history.replaceState({ tab: 'play' }, ''); } catch { /* no history */ } startGame(); return; }
+  if ('start' in d) { startGame(); return; }
   if ('create' in d) { createRoom(); return; }
   if ('join' in d) { joinRoom(); return; }
   if ('leave' in d) { if (!sureLeave && chalOpen('online')) { P().confirmQuit('online').then((y) => { if (y) { sureLeave = true; t.click(); sureLeave = false; } }); return; } if (P()) P().abandon('online'); const n = net; leaveNet(); render(); if (n) n.leave(); return; }
@@ -1224,7 +1290,7 @@ function onClick(e) {
     return;
   }
   if ('newgame' in d && S.net) { S.sheet = 'room'; render(); return; }
-  if ('resume' in d) { if (histState().screen === 'setup') history.back(); else resumeGame(); return; }
+  if ('resume' in d) { if (histState().screen === 'setup' && !histState().via) history.back(); else { ontoTable(); resumeGame(); } return; }
   if ('reveal' in d) { S.shown = S.viewer; render(); return; }
   if ('newgame' in d || 'setup' in d) { openMenu(); return; }
   if ('again' in d) { closeSheet(); startGame(); return; }
@@ -1359,6 +1425,8 @@ function onChange(e) {
 }
 
 // ------------------------------------------------------------------ boot
+const inHash = location.hash === '#play';
+const roomCode = () => { try { return localStorage.getItem('online.exploding-kittens'); } catch { return null; } };
 load();
 $('#ver').textContent = VERSION;
 document.addEventListener('click', onClick);
@@ -1391,23 +1459,27 @@ document.addEventListener('visibilitychange', () => {
   if (S.waitVisible) { S.waitVisible = false; step(); }
 });
 // My stats (shared profile kit) and the guided game (shared coach kit)
-EKP.init(P(), () => { if (P()) P().closePanel(); setTab('play'); S.screen = null; startGame('daily'); });
-if (P()) P().onChange((what) => { if (what === 'result' || what === 'me') { if (S.tab === 'play' && (!S.game || S.screen === 'setup') && !S.net) render(); } });
+EKP.init(P(), () => { if (P()) P().closePanel(); if (S.tab !== 'play') setTab('play'); startGame('daily'); });
+if (P()) P().onChange((what) => { if (what === 'result' || what === 'me') { if (S.tab === 'play' && (S.cards || !S.game || S.screen === 'setup') && !S.net) render(); } });
 setupCoach();
 try {
-  // always open on Play (Table, Learn and Settings are one tap away)
-  setTab('play', 'replace');
+  // opening the site shows the decks, with Continue for the game you left; #play (a reload in the middle of a game) and
+  // an online room go straight in. Table, Learn and Settings are one tap away.
+  setTab('play', 'replace', location.hash !== '#play' && !roomCode());
   if (S.game && S.game.phase !== 'over') step();
   if (S.mode === 'tutorial' && S.game && S.game.phase !== 'over' && tour) tour.resume();
   else offerTutorial();
 } catch (e) {
   // a saved game we can't draw (old version, damaged storage): start clean, keep settings
   console.warn('dropped saved game', e);
-  S.game = null; S.seats = null; S.review = []; S.screen = 'setup';
-  save(); setTab('play', 'replace');
+  S.game = null; S.seats = null; S.review = []; S.screen = null;
+  save(); setTab('play', 'replace', true);
 }
 // back into an online room after a reload (loads nothing unless a room was saved)
-try { if (localStorage.getItem('online.exploding-kittens')) getNet().resume(); } catch { /* storage blocked */ }
+if (roomCode()) {
+  const gone = () => { if (!S.net && S.tab === 'play' && !inHash) setTab('play', 'replace', true); }; // the room is gone: the cards, as without one
+  Promise.resolve(getNet().resume()).then((ok) => { if (!ok) gone(); }, gone);
+}
 
 // Home-screen app (shared pwa kit): reload to a new build only when nothing would be lost.
 if (window.PWA) window.PWA.safeToReload = () => {
@@ -1415,7 +1487,7 @@ if (window.PWA) window.PWA.safeToReload = () => {
   if ((window.COACH && window.COACH.rulesOpen()) || (P() && P().isOpen())) return false;
   const a = document.activeElement;
   if (a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return false;
-  return !S.game || S.game.phase === 'over' || S.tab !== 'play' || S.screen === 'setup';
+  return S.cards || !S.game || S.game.phase === 'over' || S.tab !== 'play' || S.screen === 'setup';
 };
 
 // for tests / debugging in the console

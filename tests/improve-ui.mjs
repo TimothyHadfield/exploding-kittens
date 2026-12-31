@@ -163,7 +163,7 @@ async function run([label, engine, w, h, mobile]) {
     await page.evaluate(() => { if (window.COACH && COACH.rulesOpen()) document.querySelector('.coach-rules [aria-label]')?.click(); EK.startGame('daily'); });
     // dealing the Daily again carries on the same game; once it's played it can't be dealt again
     check(await page.evaluate(() => { const n = EK.S.game.log.length, g = EK.S.game; EK.startGame('daily'); return EK.S.game === g && EK.S.game.log.length >= n; }), `${label}: Daily again = the same game carries on`);
-    check(await page.evaluate(() => { EK.S.recorded = false; EK.S.mine = 1; EK.startGame(); const st = window.Profile.stats().games; const g = EK.S.game; EK.startGame('daily'); return EK.S.mode !== 'daily' && EK.S.game === g && st === 2; }), `${label}: a left Daily counts once and can't be dealt again`);
+    check(await page.evaluate(() => { EK.S.recorded = false; EK.S.mine = 1; EK.startGame('', true); const st = window.Profile.stats().games; const g = EK.S.game; EK.startGame('daily'); return EK.S.mode !== 'daily' && EK.S.game === g && st === 2; }), `${label}: a left Daily counts once and can't be dealt again`);
   } catch (e) { check(false, `${label}: ${e.message.split('\n')[0]}`); }
   check(!errors.length, `${label}: no console errors${errors.length ? ' — ' + errors.slice(0, 3).join(' | ') : ''}`);
   await browser.close();

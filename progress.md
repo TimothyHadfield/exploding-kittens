@@ -2,6 +2,7 @@
 
 ## START HERE
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
+2026-12-30 (branch `start-screen`, pwa 29): **the site opens on a picture card per deck** (Tim: match "our new catan menu"). `js/start.js` + `css/start.css` are the same files in every game that has cards: change them in all. The pictures (`EkStartArt` in `js/start-art.js`) are this game's; the cards are `DECKS` in `js/app.js`. A card sets its own deck and turns the Streaking pack off (its own card turns it on; the Party Pack, which can't take it, leaves the switch alone); the setup it opens has the same switch, so every mix can still be made. `S.cards` = the cards are up: the computers wait. URLs: nothing = the cards, `#play` = straight in (a reload in the middle of a game keeps it); an online room goes straight in. The saved game stays until Deal, Daily or the guided game, which ask first (`startGame`; tests pass `sure`). Check: `node tests/start-ui.mjs [shotDir]`.
 2026-12-14 (app.js v18, pwa 19): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/ekprofile.js`. A challenge game has no Undo, hint, kitten dial, Nope risk, card counts or Study mode. Pass-the-phone games are logged but never a challenge. Online games are now logged (not rated); not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
 Last updated: 2026-11-27 (fit pass: crowded seats in two rows so names show; live d4d73dc).
 

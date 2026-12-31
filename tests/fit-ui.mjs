@@ -44,7 +44,7 @@ async function setup(page, crowded) {
     EK.S.settings.speed = 'fast';
     EK.S.setup.players = n; EK.S.setup.edition = o.crowded ? 'party' : 'original';
     EK.S.setup.seats = [{ type: 'me', name: 'You' }, ...o.LONG.slice(0, n - 1).map((nm, i) => ({ type: 'bot', level: ['easy', 'medium', 'hard'][i % 3], name: o.crowded ? nm : nm.slice(0, 5) }))];
-    EK.S.screen = null; EK.startGame();
+    EK.S.screen = null; EK.startGame('', true); // true = the last one may go, don't ask
   }, { crowded, LONG });
   // the computers wait while you're asked something (Nope it?, Favor, Defuse): answer, until it's your turn
   const t0 = Date.now();

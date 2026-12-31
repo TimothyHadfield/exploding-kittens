@@ -59,6 +59,7 @@ for (const [label, engine, vp] of [['phone 393x659', 'webkit', { width: 393, hei
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.EK, null, { timeout: 15000 });
+  const go = page.locator('[data-st-go]'); if (await go.count()) await go.click(); // the first screen: Continue
   await page.evaluate(() => { if (window.COACH) COACH.closeOffer(); document.querySelectorAll('.coach-offer').forEach((e) => e.remove()); });
   await page.waitForSelector('#sheet [data-again]', { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);

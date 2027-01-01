@@ -1,7 +1,7 @@
 // Learn tab: measured computer strength, simulation data, an odds drill and
 // the rules in our own words.
-import { CARD } from './cards.js';
-import { esc, help, pctColor, fmtPct } from './ui.js';
+import { CARD } from './cards.js?v=1';
+import { esc, help, pctColor, fmtPct } from './ui.js?v=1';
 
 let data = { strength: null, stats: null, loading: false, failed: false };
 let drill = null;

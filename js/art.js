@@ -1,6 +1,6 @@
 // Original card art, drawn as small SVGs. Each card: coloured band, our own
 // icon, the card's name (a game fact) and a one-line summary in our words.
-import { CARD } from './cards.js';
+import { CARD } from './cards.js?v=1';
 
 const ICON = {
   // a round black kitten-shaped bomb with a lit fuse

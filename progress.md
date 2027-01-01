@@ -1,6 +1,7 @@
 # Exploding Kittens Lab — progress
 
 ## START HERE
+2027-01-01 (app.js v28, pwa 29): **shared kits swapped: `online.js` e980ca45, profile 2.5.2, fx 1.0.4** (nobody waits after the host's page reloads right after a friend's move; leaving takes at most about 3 s). `js/app.js`: Back while the host hasn't answered stops the join (`cancelJoin()`), and a join that was left says nothing (`r.left`). Every import now carries a `?v=`: the same file has the same tag everywhere (else it loads twice); `manager-data/briefs/kit-bump.mjs` raises them.
 Read order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
 2026-12-14 (app.js v18, pwa 19): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/ekprofile.js`. A challenge game has no Undo, hint, kitten dial, Nope risk, card counts or Study mode. Pass-the-phone games are logged but never a challenge. Online games are now logged (not rated); not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
 Last updated: 2026-11-27 (fit pass: crowded seats in two rows so names show; live d4d73dc).

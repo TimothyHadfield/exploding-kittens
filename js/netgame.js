@@ -2,8 +2,8 @@
 // The host's browser holds the full state; everyone else gets publicView
 // (all secrets masked) plus their own privateView, and mergeView() rebuilds
 // a state that the normal UI can draw as if it were local.
-import { newGame, apply, view, waitingOn } from './engine.js';
-import { decide } from './ai.js';
+import { newGame, apply, view, waitingOn } from './engine.js?v=1';
+import { decide } from './ai.js?v=14';
 
 const HIDDEN = () => ({ id: 0, t: '?' });
 

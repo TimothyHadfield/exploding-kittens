@@ -1,7 +1,7 @@
 // Exploding Kittens rules engine. Pure: apply(state, action) returns a new
 // state; view(state, seat) hides everything that seat can't see. Every rule
 // here is checked in docs/rules-check.md and asserted in tests/.
-import { CARD, CAT_TYPES, boxFor, EDITIONS, isCat, PLAYABLE_SINGLE, TARGETED, STREAKING } from './cards.js';
+import { CARD, CAT_TYPES, boxFor, EDITIONS, isCat, PLAYABLE_SINGLE, TARGETED, STREAKING } from './cards.js?v=1';
 
 // ---------------------------------------------------------------- rng
 // mulberry32, kept as a number inside the state so games replay exactly.

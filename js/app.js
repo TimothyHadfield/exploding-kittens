@@ -1,23 +1,23 @@
 // UI for Exploding Kittens Lab. One state object, render functions writing
 // template strings, data-* attributes + event delegation.
-import { CARD, EDITIONS, boxFor } from './cards.js';
-import { newGame, apply, view, waitingOn, comboKind } from './engine.js';
-import { decide, assess, placeWeights, habitOpts, makeRng } from './ai.js?v=13';
-import { beliefFromLog } from './odds.js';
-import { cardSVG, backSVG } from './art.js?v=13';
-import { $, esc, pctColor, fmtPct, toast, spotLabel, help, sheet, closeSheet, dialHTML, futureHTML, settingsTap } from './ui.js';
-import { renderTable, tableClick, tableInput, tableEvents } from './table.js';
-import './fx.js?v=8';
+import { CARD, EDITIONS, boxFor } from './cards.js?v=1';
+import { newGame, apply, view, waitingOn, comboKind } from './engine.js?v=1';
+import { decide, assess, placeWeights, habitOpts, makeRng } from './ai.js?v=14';
+import { beliefFromLog } from './odds.js?v=1';
+import { cardSVG, backSVG } from './art.js?v=14';
+import { $, esc, pctColor, fmtPct, toast, spotLabel, help, sheet, closeSheet, dialHTML, futureHTML, settingsTap } from './ui.js?v=1';
+import { renderTable, tableClick, tableInput, tableEvents } from './table.js?v=1';
+import './fx.js?v=9';
 import './tablekit.js?v=8';
 import { cuesFor, runCues, tableCues, defineSounds, tensionOn, DANGER } from './sfx.js?v=13';
-import { renderLearn, learnClick, learnInput } from './learn.js';
-import { game as NETGAME, mergeView } from './netgame.js';
-import { createOnline, findPlayers } from './online.js?v=b68202f2';
+import { renderLearn, learnClick, learnInput } from './learn.js?v=1';
+import { game as NETGAME, mergeView } from './netgame.js?v=1';
+import { createOnline, findPlayers } from './online.js?v=e980ca45';
 import { seenAfterReload, handGeom, nameMode, crowded, keepSel } from './guards.js?v=16';
 import * as EKP from './ekprofile.js?v=11';
 import * as EKC from './ekcoach.js?v=13';
 import { faceSVG, momentSVG } from './faces.js?v=10';
-import { replaySteps, replayHTML } from './replay.js?v=10';
+import { replaySteps, replayHTML } from './replay.js?v=11';
 
 export const VERSION = 'v1.1';
 const LS = 'ek:v1';
@@ -187,6 +187,7 @@ function onPop(e) {
   // Back closes the rules sheet or My stats first
   if (window.COACH && window.COACH.rulesOpen()) { window.COACH.closeRules(); return; }
   if (P() && P().isOpen()) { P().closePanel(); return; }
+  cancelJoin();
   if (!S.net && S.tab === 'play' && st.tab === 'play') {
     if (S.sheet === 'info' && st.sheet !== 'info') { S.sheet = null; closeSheet(); render(); return; }
     if (st.screen === 'setup' && S.game) { S.screen = 'setup'; clearTimeout(timer); closeSheet(); render(); return; }
@@ -262,7 +263,7 @@ function renderSetup() {
 }
 
 // ------------------------------------------------------------------ online
-let net = null;
+let net = null, joining = null; // joining = net while a friend's host hasn't answered yet
 function getNet() {
   if (!net) {
     net = createOnline({ game: NETGAME, gameId: 'exploding-kittens', botDelayMs: 900 });
@@ -369,8 +370,17 @@ async function joinRoom() {
   const code = (($('#joincode') || {}).value || '').trim().toUpperCase();
   if (!/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { FX.play('error'); toast('Type the room code.'); return; }
   toast('Joining…');
-  const r = await getNet().joinRoom(code, myName());
-  if (!r.ok) { toast(r.message); if (S.net) { leaveNet(); render(); } }
+  const n = joining = getNet();
+  const r = await n.joinRoom(code, myName());
+  joining = null;
+  if (!r.ok) { if (!r.left) toast(r.message); if (S.net) { leaveNet(); render(); } } // left = cancelled while the host was still asked
+}
+/** Back while a join still waits for the host: it stops, like the Cancel button. */
+function cancelJoin() {
+  if (!joining) return;
+  const n = joining;
+  if (S.net) { leaveNet(); render(); }
+  n.leave();
 }
 
 // ------------------------------------------------------------------ game flow

@@ -1,7 +1,7 @@
 // End-of-game replay: the whole game again, move by move, with every hand
 // and the top of the pile face up. Rebuilt from the deal (seed + rules) and
 // the list of moves, so nothing extra is stored while playing.
-import { newGame, apply } from './engine.js';
+import { newGame, apply } from './engine.js?v=1';
 
 // -> { frames: [{ hands: [[type]], top: [type], deck, alive, lines: [event], cur, turns }], ok }
 // lines are the public log events that move added (the caller turns them into text).

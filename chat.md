@@ -62,3 +62,6 @@
 - **Built:** two-row seats when crowded (phone face beside backs; ≤360 px face + count only), laptop crowd threshold 120 px, 36 px small buttons, 12 px sideways counts; build 16.
 - **Verified:** fit-ui failed 18 checks on the old code, 155/155 after; npm test 91/91 (edge test line failed on the old guards); improve-ui ALL PASS; pwa-check 18/18. Live d4d73dc.
 - **Open:** real iPhone; the two-row/face-move looks are Tim's to change.
+
+## 2027-01-01 — shared kits e980ca45 / 2.5.2 / 1.0.4 (kit rollout builder, pwa 29)
+- Kits copied, imports tagged, Back stops a join in progress, no message for a join that was left. Verified on the emulators in WebKit (join and leave with the host away, Back while joining, reload without internet, host reload after a friend's move) + `node --test`. The `start-screen` branch wasn't touched.

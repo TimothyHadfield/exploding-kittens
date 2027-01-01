@@ -1,9 +1,9 @@
 // Real-table companion: tap what happens at a physical game and see the exact
 // chance the next card is a kitten. Same odds engine as the Play tab.
-import { EDITIONS } from './cards.js';
-import { newGame } from './engine.js';
-import { Belief } from './odds.js';
-import { esc, help, sheet, closeSheet, dialHTML, futureHTML, spotLabel, fmtPct, toast } from './ui.js';
+import { EDITIONS } from './cards.js?v=1';
+import { newGame } from './engine.js?v=1';
+import { Belief } from './odds.js?v=1';
+import { esc, help, sheet, closeSheet, dialHTML, futureHTML, spotLabel, fmtPct, toast } from './ui.js?v=1';
 
 const KEY = 'ek:table:v1';
 let T = { edition: 'original', players: 4, fast: false, events: [], adj: 0 };

@@ -4,9 +4,9 @@
 //   hard   : exact odds from everything it has seen, card counting,
 //            hides kittens where the next player gets them
 // Strength is measured by tools/sim.js; numbers live in data/strength.json.
-import { beliefFromLog } from './odds.js';
-import { comboKind } from './engine.js';
-import { CARD, isCat } from './cards.js';
+import { beliefFromLog } from './odds.js?v=1';
+import { comboKind } from './engine.js?v=1';
+import { CARD, isCat } from './cards.js?v=1';
 
 export const LEVELS = ['easy', 'medium', 'hard'];
 
